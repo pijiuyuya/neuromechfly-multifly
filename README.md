@@ -2,7 +2,7 @@
 
 在同一 MuJoCo 环境里放 2–4 只 NeuroMechFly v2 果蝇，各自根据同一静态气味源的嗅觉读数独立转向。第一版不做蝇间碰撞与视觉耦合。
 
-代码基线：FlyGym **0.2.5**（Zenodo 冻结快照 `resubmission-20240501-csv`）、MuJoCo 3.1.4、Python 3.10。
+代码基线：FlyGym **2.1.0**（PyPI）、MuJoCo 3.9、Python 3.12。迁移理由与 API 细节见 `docs/adr/0003-flygym-2.1.0-migration.md`。
 
 ## 当前状态
 
@@ -12,7 +12,7 @@
 
 - 严格的配置 schema（pydantic v2）与 YAML 加载
 - `multifly/core/contracts.py`：`FlyObservation` / `FlyAction` / `SteeringCommand` / `Observation` / `Snapshot` 与全部 Protocol（`CONTRACT_VERSION = 0.2.0`）
-- FlyGym 多蝇 adapter：同一 `Simulation` 里 2–4 只蝇、同一 `OdorArena`、每蝇独立嗅觉读数
+- FlyGym 2.1.0 多蝇 adapter：同一 `Simulation` 里 2–4 只蝇；静态气味场由本项目平移到 adapter 层（2.1.0 不再自带嗅觉 API）
 - 预编程三角步态直走控制器（`controller.type: straight`）
 - CPG 转向控制器（`controller.type: turning`），从官方 `HybridTurningNMF` 移植控制律，不依赖单蝇仿真类
 - 左右下降神经驱动 `SteeringCommand` 与脚本转向策略（`steering.type: scripted`）；转向决策按 `decision_interval` 降频，每蝇 seed 独立派生
@@ -40,22 +40,21 @@ M1 范围外：气味转向（`steering.type: odor_taxis`，M2）、蝇间碰撞
 
 ## 环境
 
-已有环境：conda `neuromechfly-v2`（Python 3.10）。首次在新机器上：
+已有环境：conda `flygym2`（Python 3.12）。首次在新机器上：
 
 ```powershell
 conda env create -f environment.yml
-conda activate neuromechfly-v2
-# FlyGym 不在 PyPI；指向 Zenodo 快照的解压目录
-./scripts/bootstrap.ps1 -FlyGymPath E:\neuromechfly\v2\code\flygym
+conda activate flygym2
+./scripts/bootstrap.ps1 -Python C:\Users\Lenovo\.conda\envs\flygym2\python.exe
 ```
 
-`bootstrap.ps1` 会 `pip install -e ".[dev]"`，再 `pip install -e <FlyGymPath> --no-deps`。不会自动下载 Zenodo。
+`bootstrap.ps1` 会 `pip install -e ".[dev,sim]"`。FlyGym 2.1.0 从 PyPI 安装，不再需要 Zenodo 快照。只跑纯 Python 检查时可加 `-SkipSim`。
 
 日常检查：
 
 ```powershell
-./scripts/dev.ps1 -Python C:\Users\Lenovo\.conda\envs\neuromechfly-v2\python.exe
-./scripts/dev.ps1 -CI -Python C:\Users\Lenovo\.conda\envs\neuromechfly-v2\python.exe
+./scripts/dev.ps1 -Python C:\Users\Lenovo\.conda\envs\flygym2\python.exe
+./scripts/dev.ps1 -CI -Python C:\Users\Lenovo\.conda\envs\flygym2\python.exe
 ```
 
 ## 快速试跑
@@ -99,7 +98,7 @@ $env:AI_OPERATOR = "pijiuyuya"
 - 气味转向策略（`steering.type: odor_taxis`，M2）与 odor overlay。
 - 录像/回放（`states.npz`、`viewer.mode: replay`）与 metrics/records。
 - 蝇间碰撞（`world.inter_fly_collision`）。
-- 真正的 MuJoCo CI：当前 CI 只跑纯 Python 测试；`sim`/`slow` 测试需要本地环境或 self-hosted runner。
+- 真正的 MuJoCo CI：PR 的 CI 只跑纯 Python 测试（不装 FlyGym）；周集成安装 `.[dev,sim]`，会跑 `slow`/`sim` 测试与 headless demo。
 - 报告入库：`reports/weekly/` 被 gitignore，CI 上传 artifact；需要长期保留时人工挑一份提交。
 
 ## 试跑记录

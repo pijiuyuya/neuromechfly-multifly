@@ -15,7 +15,7 @@ core             core/                            契约、配置、循环、组
 
 依赖只能向下：
 
-- `core` 不 import `flygym`、`mujoco`、`dm_control`、`matplotlib`、`torch`。
+- `core` 不 import `flygym`、`mujoco`、`dm_control`、`matplotlib`、`torch`（`dm_control` 是迁移前的遗留，仍由边界测试禁止）。
 - `controllers`、`steering`、`metrics`、`records`、`viewers` 同样不 import 上述库。
 - 只有 `adapters/` 可以 import FlyGym/MuJoCo。Viewer 需要的底层句柄由 adapter 创建，再以不透明 `SceneHandle` 传给 `Viewer.open()`。
 - 跨层只通过 `multifly/core/contracts.py` 的 dataclass / Protocol 通信。
@@ -34,8 +34,9 @@ multifly/
     loop.py           固定步长循环：steering.command -> controller.act -> env.step -> viewer.update
     build.py          组装根：配置 -> 具体 adapter/controller/viewer
   adapters/
-    flygym_env.py     FlyGym Simulation 包装；多蝇、气味场、快照
-    gait.py           从 PreprogrammedSteps 采样出后端无关的 GaitCycle
+    flygym_env.py     FlyGym 2.1.0 Simulation 包装；多蝇、气味场、快照
+    gait.py           从内置 single_steps_v2.npz 采样出后端无关的 GaitCycle
+    assets/           官方单步数据的 pickle-free 转换（来源与哈希见 README）
     flygym_viewer.py  passive viewer 句柄（唯一接触 mujoco.viewer 的地方）
   controllers/
     straight_walk.py  M0：预编程步态直走
@@ -113,7 +114,7 @@ load_config(path)
 
 - 配置错误：pydantic 在启动时抛 `ValidationError`，不进入仿真。
 - 契约错误：dataclass 构造时抛 `ValueError`（形状、NaN、重复蝇名）。
-- 物理发散：adapter 捕获 `dm_control.rl.control.PhysicsError`，写 `events.jsonl` 后停止，不静默继续。
+- 物理发散：adapter 在每步后检查 `qpos/qvel` 是否有限，发现 NaN/Inf 时抛 `RuntimeError` 并停止，不静默继续。
 - 不支持的配置（例如 M0 的 `inter_fly_collision=true`）：启动时显式报错，不悄悄忽略。
 
 ## 8. 刻意不做的事
