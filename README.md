@@ -56,7 +56,7 @@ $env:AI_OPERATOR = "A"
 ## 前置条件
 
 - Git
-- GitHub CLI（`gh`）用于自动开 PR；没有也能本地跑，只是要手动 push/开 PR
+- GitHub CLI（`gh`）用于自动开 PR；先 `gh auth login`。没有也能本地跑，只是要手动 push/开 PR
 - Windows PowerShell 5.1（脚本兼容 5.1）
 - GitHub 仓库的 `main` 需要 protected branches；先确认套餐是否支持
 
