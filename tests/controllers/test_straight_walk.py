@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from multifly.controllers.straight_walk import GaitCycle, StraightWalkController
-from multifly.core.contracts import FlyObservation
+from multifly.core.contracts import FlyObservation, SteeringCommand
 
 
 def make_gait(samples: int = 4, frequency_hz: float = 1.0) -> GaitCycle:
@@ -16,6 +16,7 @@ def make_gait(samples: int = 4, frequency_hz: float = 1.0) -> GaitCycle:
     return GaitCycle(
         legs=("LF", "LM", "LH", "RF", "RM", "RH"),
         phases=phases,
+        neutral_pos=np.zeros((6, 7)),
         joint_angles=angles,
         swing_start=np.full(6, np.pi / 2),
         swing_end=np.full(6, 3 * np.pi / 2),
@@ -84,11 +85,34 @@ def test_two_controllers_with_the_same_gait_are_deterministic() -> None:
         np.testing.assert_allclose(a.act(make_obs()).joints, b.act(make_obs()).joints)
 
 
+def test_straight_walker_ignores_a_steering_command() -> None:
+    gait = make_gait()
+    a = StraightWalkController(gait, timestep=0.25)
+    b = StraightWalkController(gait, timestep=0.25)
+    command = SteeringCommand(left=1.5, right=0.5)
+    for _ in range(3):
+        plain = a.act(make_obs())
+        steered = b.act(make_obs(), command=command)
+        np.testing.assert_allclose(plain.joints, steered.joints)
+        np.testing.assert_array_equal(plain.adhesion, steered.adhesion)
+
+
 def test_invalid_gait_shape_is_rejected() -> None:
+    with pytest.raises(ValueError, match="neutral_pos"):
+        GaitCycle(
+            legs=("LF", "LM", "LH", "RF", "RM", "RH"),
+            phases=np.array([0.0, 1.0]),
+            neutral_pos=np.zeros((6, 6)),
+            joint_angles=np.zeros((6, 7, 2)),
+            swing_start=np.zeros(6),
+            swing_end=np.ones(6),
+            phase_offsets=np.zeros(6),
+        )
     with pytest.raises(ValueError, match="joint_angles"):
         GaitCycle(
             legs=("LF", "LM", "LH", "RF", "RM", "RH"),
             phases=np.array([0.0, 1.0]),
+            neutral_pos=np.zeros((6, 7)),
             joint_angles=np.zeros((6, 7, 3)),
             swing_start=np.zeros(6),
             swing_end=np.ones(6),
