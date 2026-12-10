@@ -11,6 +11,7 @@ care of validation.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -19,7 +20,12 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-CONTRACT_VERSION = "0.1.0"
+CONTRACT_VERSION = "0.2.0"
+
+#: Nominal range of one descending-nerve drive. It matches FlyGym's
+#: ``HybridTurningNMF.action_space`` (``Box(-0.5, 1.5, shape=(2,))``).
+MIN_DN_DRIVE = -0.5
+MAX_DN_DRIVE = 1.5
 
 #: Opaque handle owned by a simulation adapter (e.g. a FlyGym model/data pair).
 SceneHandle = Any
@@ -85,6 +91,37 @@ class FlyObservation:
                 raise ValueError("contact contains NaN or infinity")
             contact.setflags(write=False)
             object.__setattr__(self, "contact", contact)
+
+
+@dataclass(frozen=True)
+class SteeringCommand:
+    """One fly's descending-nerve drive for the left and right sides.
+
+    The values use the same convention as FlyGym's ``HybridTurningNMF``: each
+    side's magnitude is ``abs(value)`` and a positive value drives that side
+    forward, while a non-positive value reverses its phase progression.
+
+    Attributes
+    ----------
+    left, right:
+        Drive for the left (LF, LM, LH) and right (RF, RM, RH) tripod,
+        in ``[MIN_DN_DRIVE, MAX_DN_DRIVE]``.
+    """
+
+    left: float
+    right: float
+
+    def __post_init__(self) -> None:
+        for name in ("left", "right"):
+            value = float(getattr(self, name))
+            if not math.isfinite(value):
+                raise ValueError(f"SteeringCommand.{name} must be finite")
+            if not MIN_DN_DRIVE <= value <= MAX_DN_DRIVE:
+                raise ValueError(
+                    f"SteeringCommand.{name} must be in "
+                    f"[{MIN_DN_DRIVE}, {MAX_DN_DRIVE}], got {value}"
+                )
+            object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -202,7 +239,11 @@ class Controller(Protocol):
 
     def reset(self, *, seed: int | None = None) -> None: ...
 
-    def act(self, obs: FlyObservation) -> FlyAction: ...
+    def act(
+        self,
+        obs: FlyObservation,
+        command: SteeringCommand | None = None,
+    ) -> FlyAction: ...
 
 
 @runtime_checkable
@@ -211,7 +252,7 @@ class SteeringPolicy(Protocol):
 
     def reset(self, *, seed: int | None = None) -> None: ...
 
-    def command(self, obs: FlyObservation) -> np.ndarray: ...
+    def command(self, obs: FlyObservation) -> SteeringCommand: ...
 
 
 @runtime_checkable
@@ -261,6 +302,8 @@ def check_contract_version() -> None:
 
 __all__ = [
     "CONTRACT_VERSION",
+    "MAX_DN_DRIVE",
+    "MIN_DN_DRIVE",
     "Controller",
     "Environment",
     "FlyAction",
@@ -271,6 +314,7 @@ __all__ = [
     "RunMeta",
     "SceneHandle",
     "Snapshot",
+    "SteeringCommand",
     "SteeringPolicy",
     "Viewer",
     "check_contract_version",

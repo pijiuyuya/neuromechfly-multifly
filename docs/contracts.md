@@ -1,7 +1,7 @@
 # 接口契约
 
 `multifly/core/contracts.py` 是唯一事实源；本文件解释**为什么**和**边界条件**。
-`CONTRACT_VERSION` 当前为 `0.1.0`。改字段、形状、单位或语义 = 改契约，必须写 ADR 并升版本。
+`CONTRACT_VERSION` 当前为 `0.2.0`。改字段、形状、单位或语义 = 改契约，必须写 ADR 并升版本。
 
 ## 1. 单位、坐标、四元数
 
@@ -51,6 +51,22 @@ class FlyAction:
 - `adhesion` 与腿顺序一致；只允许 0 或 1。
 - 每只蝇必须有自己的 `PreprogrammedSteps`；共享会让摆动相位被反复拉长。
 
+### SteeringCommand
+
+```python
+@dataclass(frozen=True)
+class SteeringCommand:
+    left: float
+    right: float
+```
+
+- 左右两侧的下行神经（DN）驱动，沿用 FlyGym `HybridTurningNMF` 的约定：
+  `abs(value)` 是该侧 CPG 幅值，正值正向步进，非正值反向步进。
+- 两个值必须有限，且在 `[-0.5, 1.5]`（官方 `action_space` 的范围）。
+  需要更宽的范围 = 改契约 + ADR。
+- `None` 表示“没有转向指令”：straight controller 忽略它；turning controller
+  按中性直行 `(1.0, 1.0)` 处理。
+
 ### Observation / Snapshot
 
 ```python
@@ -85,12 +101,16 @@ class Environment(Protocol):
 
 class Controller(Protocol):
     def reset(self, *, seed: int | None = None) -> None: ...
-    def act(self, obs: FlyObservation) -> FlyAction: ...
+    def act(
+        self,
+        obs: FlyObservation,
+        command: SteeringCommand | None = None,
+    ) -> FlyAction: ...
 
 
 class SteeringPolicy(Protocol):
     def reset(self, *, seed: int | None = None) -> None: ...
-    def command(self, obs: FlyObservation) -> np.ndarray: ...  # (2,) [left, right] DN
+    def command(self, obs: FlyObservation) -> SteeringCommand: ...
 
 
 class Viewer(Protocol):
@@ -115,9 +135,15 @@ class Recorder(Protocol):
 
 ### 职责边界
 
-- **Controller** 决定「怎么走」：CPG、关节角、黏附开关。输入是单蝇 `FlyObservation`，输出 `FlyAction`。
-- **SteeringPolicy** 决定「往哪走」：气味 -> 左右 DN。输入是单蝇 `FlyObservation`，输出 `(2,)`。
+- **Controller** 决定「怎么走」：CPG、关节角、黏附开关。输入是单蝇 `FlyObservation`
+  和可选的 `SteeringCommand`，输出 `FlyAction`。
+- **SteeringPolicy** 决定「往哪走」：气味 -> 左右 DN。输入是单蝇 `FlyObservation`，
+  输出 `SteeringCommand`。
 - 两者不互相 import 具体实现；由 `core/loop.py` 或 `core/build.py` 接线。
+- Loop 在第 0 步及每 `decision_every` 个物理步调用一次策略，缓存结果并逐步传给
+  controller；`decision_every = controller.decision_interval / 1e-4`。
+- 每只蝇的 controller 与 policy 各自拿到一个由
+  `SeedSequence(master).spawn(2 * n_flies)` 派生的整数种子，不共享、不使用全局 RNG。
 - **Environment** 是唯一知道 FlyGym 名字映射（`fly0` -> `Fly` 对象）的层。
 - **Viewer** 只读 `Snapshot`；`SceneHandle` 对 core 不透明。
 
@@ -144,6 +170,7 @@ class Recorder(Protocol):
 - 形状、NaN/Inf、只读、frozen。
 - 重复蝇名。
 - `FlyAction` 的 42/6 长度与 0/1 约束。
+- `SteeringCommand` 的有限性与 `[-0.5, 1.5]` 范围、frozen。
 - Protocol 的结构化满足（用 fake 实现）。
 - 依赖方向（`tests/test_import_boundaries.py`）。
 

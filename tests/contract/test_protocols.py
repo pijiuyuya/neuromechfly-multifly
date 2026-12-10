@@ -14,6 +14,7 @@ from multifly.core.contracts import (
     Recorder,
     RunMeta,
     Snapshot,
+    SteeringCommand,
     SteeringPolicy,
     Viewer,
 )
@@ -55,7 +56,11 @@ class FakeController:
     def reset(self, *, seed: int | None = None) -> None:
         pass
 
-    def act(self, obs: FlyObservation) -> FlyAction:
+    def act(
+        self,
+        obs: FlyObservation,
+        command: SteeringCommand | None = None,
+    ) -> FlyAction:
         return FlyAction(np.zeros(42), np.zeros(6))
 
 
@@ -63,8 +68,8 @@ class FakeSteering:
     def reset(self, *, seed: int | None = None) -> None:
         pass
 
-    def command(self, obs: FlyObservation) -> np.ndarray:
-        return np.array([1.0, 1.0])
+    def command(self, obs: FlyObservation) -> SteeringCommand:
+        return SteeringCommand(left=1.0, right=1.0)
 
 
 class FakeViewer:

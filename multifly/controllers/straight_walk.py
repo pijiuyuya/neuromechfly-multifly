@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from multifly.core.contracts import FlyAction, FlyObservation
+from multifly.core.contracts import FlyAction, FlyObservation, SteeringCommand
 
 TWO_PI = 2 * np.pi
 
@@ -130,8 +130,12 @@ class StraightWalkController:
         del seed
         self._phase = self._phase_offset
 
-    def act(self, obs: FlyObservation) -> FlyAction:
-        del obs
+    def act(
+        self,
+        obs: FlyObservation,
+        command: SteeringCommand | None = None,
+    ) -> FlyAction:
+        del obs, command
         gait = self._gait
         self._phase = (self._phase + TWO_PI * gait.frequency_hz * self._timestep) % TWO_PI
 
