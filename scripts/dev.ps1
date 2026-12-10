@@ -47,6 +47,12 @@ if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
 if ($Full) {
     Invoke-Checked $Python @("-m", "ruff", "check", ".")
     Invoke-Checked $Python @("-m", "pytest", "-q")
+    Invoke-Checked $Python @(
+        "-m", "multifly.cli.demo",
+        "--config", "configs/m0_n4.yaml",
+        "--duration", "0.05",
+        "--viewer", "off"
+    )
 }
 else {
     if ($CI) {

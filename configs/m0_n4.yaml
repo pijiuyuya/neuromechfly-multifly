@@ -1,0 +1,35 @@
+run:
+  name: m0_n4
+  duration: 5.0
+  seed: 0
+
+world:
+  arena: odor
+  odor_sources: [[25.0, 0.0, 1.5]]
+  peak_intensity: [[1.0]]
+  inter_fly_collision: false
+
+flies:
+  n: 4
+  spawn: circle
+  radius: 10.0
+  spacing: 5.0
+  enable_adhesion: true
+
+controller:
+  type: straight
+  attractive_gain: -500
+  aversive_gain: 80
+  decision_interval: 0.05
+
+viewer:
+  enabled: true
+  mode: live
+  sync_every: 5
+  follow_fly: -1
+  overlay: []
+
+logging:
+  interval: 0.05
+  video: false
+  states_every: 10
