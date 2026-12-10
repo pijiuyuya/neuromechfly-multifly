@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from multifly.core.build import _build_steering
+from multifly.core.build import _build_steering, _build_viewer
 from multifly.core.config import Config
 from multifly.steering.odor_taxis import OdorTaxisPolicy
 from multifly.steering.scripted import ScriptedSteeringPolicy
@@ -51,3 +51,19 @@ def test_scripted_still_builds_one_policy_per_fly() -> None:
 
 def test_none_builds_no_policy() -> None:
     assert _build_steering(_config(type="none"), ("fly0", "fly1")) == {}
+
+
+def test_a_live_build_points_replay_at_the_cli_flag() -> None:
+    cfg = Config.model_validate({"viewer": {"enabled": True, "mode": "replay"}})
+
+    with pytest.raises(ValueError, match="--replay"):
+        _build_viewer(cfg, env=None)  # type: ignore[arg-type]
+
+
+def test_a_disabled_viewer_is_headless() -> None:
+    cfg = Config.model_validate({"viewer": {"enabled": False, "mode": "live"}})
+
+    viewer, scene = _build_viewer(cfg, env=None)  # type: ignore[arg-type]
+
+    assert scene is None
+    assert viewer.is_running()

@@ -67,9 +67,11 @@ multifly/
 load_config(path)
   -> build_environment(cfg)      # adapter
   -> build_controllers(cfg)      # 每蝇一份，互不共享可变状态
-  -> build_steering(cfg)
+  -> build_steering(cfg)         # 记录模式下包一层 RecordingSteeringPolicy
+  -> make_run_dir / make_run_meta
+  -> JsonlNpzRecorder + BasicMetrics
   -> build_viewer(cfg)
-  -> Loop(env, controllers, steering, viewers, recorders, metrics).run()
+  -> Loop(env, controllers, viewer, steering, recorders, metrics).run(seed, meta)
 ```
 
 循环每个物理步：
@@ -78,11 +80,11 @@ load_config(path)
 2. 每 `decision_interval` 才调用 `steering.command(fly_obs)`；中间步沿用上一次 DN。
 3. `controller.act(fly_obs)` 用 DN + CPG 产生 `FlyAction`。
 4. `env.step({name: action})`。
-5. 按 `logging.interval` 记录 `Snapshot`；viewer 按 `sync_every` 更新。
+5. 在「该记录或该刷 viewer」的步上拍一次 `Snapshot`：metrics 先 `update`，recorder 再 `on_step`；viewer 按 `sync_every` 更新。`record_every = min(logging.interval_steps, logging.states_every)`，因此 JSONL 与 states.npz 的采样点都能精确命中。
 
-顺序固定为「先物理、后 viewer」。viewer 永远不写 `qpos/qvel`。
+顺序固定为「先物理、后 metrics/recorder、最后 viewer」。viewer 永远不写 `qpos/qvel`；recorder 也在 viewer 之前跑，所以关窗口导致的停止仍会留下已记录的数据。循环结束后 `Metric.result()` 汇总成 `summary`，`on_end(summary)` 写 `summary.json`。
 
-> `Loop` 已实现 1–5：`decision_interval` 降频、每蝇派生 seed、viewer 同步；recorder、metrics 在后续里程碑接入。多蝇时每个 controller / steering policy 独立一份，不共享可变状态。
+> `Loop` 已实现 1–5：`decision_interval` 降频、每蝇派生 seed、检查 `recorders` 时强制要求 `RunMeta`、viewer 同步、recorder/metrics 接入。多蝇时每个 controller / steering policy 独立一份，不共享可变状态。
 
 ## 4. 扩展点
 
@@ -110,7 +112,10 @@ load_config(path)
 
 - `mujoco.viewer.launch_passive` 必须在主线程创建和 `sync()`。
 - 物理步进与 viewer 更新串行；不可以在 viewer 回调里改物理。
-- Live 模式是**慢放**，不是 1×；1× 演示用 `ReplayViewer` 读 `states.npz`。
+- Live 模式是**慢放**，不是 1×；1× 演示用 `python -m multifly.cli.demo --replay runs/<run>`
+  回放 `states.npz`。`ReplayViewer` 只按样本调用 `FlyGymScene.show_state()`：写 `qpos/qvel` 后
+  `mj_forward`，不调用 `mj_step`，因此不会重新积分物理。
+- 配置里写 `viewer.mode: replay` 不能用于正常 build；`_build_viewer` 会报错并指向上面的命令。
 - `viewer.overlay: [odor]` 在 adapter 的 `FlyGymScene` 里把气味源画进 `Handle.user_scn`；这是纯展示层几何，不写 `mj_data`，不改变物理。
 - 无显示器/CI 用 `HeadlessViewer`，不 import `mujoco.viewer`。
 
@@ -118,8 +123,9 @@ load_config(path)
 
 - 配置错误：pydantic 在启动时抛 `ValidationError`，不进入仿真。
 - 契约错误：dataclass 构造时抛 `ValueError`（形状、NaN、未知 sense key、重复蝇名）。
-- 物理发散：adapter 在每步后检查 `qpos/qvel` 是否有限，发现 NaN/Inf 时抛 `RuntimeError` 并停止，不静默继续。
-- 不支持的配置（例如 M0 的 `inter_fly_collision=true`）：启动时显式报错，不悄悄忽略。
+- 物理发散：adapter 在每步后检查 `qpos/qvel` 是否有限，发现 NaN/Inf 时抛 `RuntimeError` 并停止，不静默继续。demo CLI 在记录模式下先写 `physics_error` 事件，再让异常冒泡。
+- 记录错误：`JsonlNpzRecorder` 每行 flush，中途失败已写入的数据保留；`close()` 幂等，仍会尽量写出 `states.npz` 和 `run_end`。`summary.json` 只在 `on_end` 成功后存在，所以缺 `summary.json` 表示运行没有正常完成。
+- 不支持的配置（例如 M0 的 `inter_fly_collision=true`、`logging.video=true`）：启动时显式报错，不悄悄忽略。
 
 ## 8. 刻意不做的事
 

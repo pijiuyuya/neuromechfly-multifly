@@ -9,10 +9,11 @@ from multifly.core.contracts import (
     FlyAction,
     FlyObservation,
     Observation,
+    RunMeta,
     Snapshot,
     SteeringCommand,
 )
-from multifly.core.loop import Loop
+from multifly.core.loop import Loop, derive_module_seeds
 
 
 def make_observation(t: float, names: tuple[str, ...] = ("fly0",)) -> Observation:
@@ -277,3 +278,183 @@ def test_loop_derives_distinct_deterministic_seeds_per_fly_and_module() -> None:
     assert all(isinstance(value, int) for value in all_seeds)
     assert len(set(all_seeds)) == 4
     assert policy.seen_names == ["fly0", "fly1"] * 4
+
+    expected = derive_module_seeds(11, names)
+    assert controller_seeds == [expected["controller"][name] for name in names]
+    assert policy_seeds == [expected["steering"][name] for name in names]
+
+
+class FakeMetric:
+    def __init__(self, name: str = "fake", value: float = 1.5) -> None:
+        self.name = name
+        self.value = value
+        self.resets = 0
+        self.updates: list[float] = []
+
+    def reset(self) -> None:
+        self.resets += 1
+        self.updates = []
+
+    def update(self, snapshot: Snapshot) -> None:
+        self.updates.append(snapshot.t)
+
+    def result(self) -> dict[str, float]:
+        return {"score": self.value}
+
+
+class FakeRecorder:
+    def __init__(self) -> None:
+        self.starts: list[RunMeta] = []
+        self.steps: list[tuple[float, tuple[str, ...]]] = []
+        self.ends: list[dict[str, float]] = []
+
+    def on_start(self, meta: RunMeta) -> None:
+        self.starts.append(meta)
+
+    def on_step(self, snapshot: Snapshot, actions: Mapping[str, FlyAction]) -> None:
+        self.steps.append((snapshot.t, tuple(actions)))
+
+    def on_end(self, summary: Mapping[str, float]) -> None:
+        self.ends.append(dict(summary))
+
+
+def make_meta(seed: int = 0) -> RunMeta:
+    return RunMeta(
+        run_id="run",
+        name="test",
+        seed=seed,
+        config_hash="sha256:x",
+        git_commit="abc",
+        flygym_version="2.1.0",
+        mujoco_version="3.9.0",
+        python_version="3.12.16",
+    )
+
+
+def test_loop_updates_metrics_and_recorders_at_the_completed_step_cadence() -> None:
+    env = FakeEnv()
+    controller = FakeController()
+    viewer = FakeViewer()
+    metric = FakeMetric()
+    recorder = FakeRecorder()
+    meta = make_meta()
+    loop = Loop(
+        env,
+        {"fly0": controller},
+        viewer,
+        timestep=1e-4,
+        duration=5e-4,
+        sync_every=2,
+        recorders=[recorder],
+        metrics=[metric],
+        record_every=2,
+    )
+
+    result = loop.run(seed=0, meta=meta)
+
+    assert result.steps == 5
+    assert metric.resets == 1
+    assert metric.updates == pytest.approx([2e-4, 4e-4])
+    assert [t for t, _ in recorder.steps] == pytest.approx([2e-4, 4e-4])
+    assert all(names == ("fly0",) for _, names in recorder.steps)
+    assert viewer.updates == pytest.approx([1e-4, 3e-4, 5e-4])
+    assert recorder.starts == [meta]
+    assert recorder.ends == [{"score": 1.5}]
+    assert viewer.closed
+
+
+def test_recorders_require_run_meta() -> None:
+    env = FakeEnv()
+    viewer = FakeViewer()
+    recorder = FakeRecorder()
+    loop = Loop(
+        env,
+        {"fly0": FakeController()},
+        viewer,
+        timestep=1e-4,
+        duration=1e-4,
+        recorders=[recorder],
+    )
+
+    with pytest.raises(ValueError, match="meta"):
+        loop.run(seed=0)
+
+    assert env.reset_seed is None
+    assert recorder.starts == []
+
+
+def test_loop_does_not_write_a_summary_when_a_step_fails() -> None:
+    class FailingEnv(FakeEnv):
+        def step(self, actions: Mapping[str, FlyAction]) -> Observation:
+            raise RuntimeError("physics blew up")
+
+    viewer = FakeViewer()
+    recorder = FakeRecorder()
+    metric = FakeMetric()
+    loop = Loop(
+        FailingEnv(),
+        {"fly0": FakeController()},
+        viewer,
+        timestep=1e-4,
+        duration=2e-4,
+        recorders=[recorder],
+        metrics=[metric],
+        record_every=1,
+    )
+
+    with pytest.raises(RuntimeError, match="physics blew up"):
+        loop.run(seed=0, meta=make_meta())
+
+    assert recorder.starts
+    assert metric.updates == []
+    assert recorder.ends == []
+    assert viewer.closed
+
+
+def test_recording_happens_before_a_viewer_initiated_stop() -> None:
+    recorder = FakeRecorder()
+    loop = Loop(
+        FakeEnv(),
+        {"fly0": FakeController()},
+        FakeViewer(running=False),
+        timestep=1e-4,
+        duration=3e-4,
+        sync_every=1,
+        recorders=[recorder],
+        record_every=1,
+    )
+
+    result = loop.run(seed=0, meta=make_meta())
+
+    assert result.stopped_by_viewer
+    assert [t for t, _ in recorder.steps] == pytest.approx([1e-4])
+    assert recorder.ends == [{}]
+
+
+def test_duplicate_metric_keys_are_rejected() -> None:
+    viewer = FakeViewer()
+    loop = Loop(
+        FakeEnv(),
+        {"fly0": FakeController()},
+        viewer,
+        timestep=1e-4,
+        duration=1e-4,
+        metrics=[FakeMetric("a"), FakeMetric("b")],
+    )
+
+    with pytest.raises(ValueError, match="summary key"):
+        loop.run(seed=0)
+    assert viewer.closed
+
+
+@pytest.mark.parametrize("record_every", [0, -1, 1.5])
+def test_loop_rejects_invalid_record_every(record_every: float) -> None:
+    with pytest.raises(ValueError, match="record_every"):
+        Loop(
+            FakeEnv(),
+            {"fly0": FakeController()},
+            FakeViewer(),
+            timestep=1e-4,
+            duration=1e-4,
+            record_every=record_every,
+        )

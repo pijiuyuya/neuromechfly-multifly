@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M2 已可运行**：2–4 只蝇在同一环境直走；2 只蝇可按脚本朝相反方向转弯；4 只蝇可根据同一静态气味源独立转向，viewer 可标出气味源。
+**M3 已可运行**：在 M2 的基础上，每次运行会写完整运行目录（配置快照、清单、蝇状态、事件、物理状态、指标汇总），并支持 1× 回放。
 
 已经落地：
 
@@ -18,10 +18,13 @@
 - CPG 转向控制器（`controller.type: turning`），从官方 `HybridTurningNMF` 移植控制律，不依赖单蝇仿真类
 - 左右下降神经驱动 `SteeringCommand`、脚本转向策略（`steering.type: scripted`）与气味趋化策略（`steering.type: odor_taxis`，M2 吸引分支）；转向决策按 `decision_interval` 降频，每蝇 seed 独立派生
 - 实时 passive viewer 与 headless viewer；关闭窗口会正常结束循环；`viewer.overlay: [odor]` 用橙色球标出气味源（纯展示，不改物理）
+- 运行记录：`config.yaml`、`env.json`、`flies.jsonl`、`events.jsonl`、`states.npz`、`summary.json`；`logging.senses` 选择写入的感官子集，`--no-record` 可关闭
+- 基础指标（`multifly/metrics/basic.py`）：成功率、每蝇到源时间、水平路径长度；写入 `summary.json`
+- 1× 回放：`python -m multifly.cli.demo --replay runs/<run>` 读 `states.npz`，不重新积分物理
 - 固定步长 `Loop` + 组装根 `core/build.py`
 - demo CLI、依赖方向测试、CI（`ruff` + 纯 Python 测试）
 
-M2 范围外：厌恶气味/多通道嗅觉（需把 `odor` 扩成 `(k, 4)`，契约变更）、`viewer.overlay: [dn]`、蝇间碰撞（`world.inter_fly_collision=false` 时天然无碰撞，置 `true` 会显式报未实现）、录像/回放（`states.npz`）。
+M3 范围外：厌恶气味/多通道嗅觉（需把 `odor` 扩成 `(k, 4)`，契约变更）、`viewer.overlay: [dn]`、蝇间碰撞（`world.inter_fly_collision=false` 时天然无碰撞，置 `true` 会显式报未实现）、视频编码（`logging.video`）。
 
 ## 仓库结构
 
@@ -31,6 +34,9 @@ M2 范围外：厌恶气味/多通道嗅觉（需把 `odor` 扩成 `(k, 4)`，�
 | `multifly/adapters/` | 唯一允许 import FlyGym/MuJoCo 的层 |
 | `multifly/controllers/` | 步态控制器（`straight`、`turning`） |
 | `multifly/steering/` | 转向策略（`scripted`、`odor_taxis`） |
+| `multifly/metrics/` | 统计指标（成功率、到源时间、路径长度） |
+| `multifly/records/` | 运行目录记录（`config/env/flies/events/states/summary`） |
+| `multifly/viewers/` | live、replay、headless viewer |
 | `configs/` | `default.yaml`（2 蝇直走）、`m0_n4.yaml`（4 蝇直走）、`m1_turning_n2.yaml`（2 蝇反方向转）、`m2_n4.yaml`（M2 气味趋化） |
 | `docs/architecture.md` | 分层、依赖方向、扩展点 |
 | `docs/contracts.md` | 接口契约与单位/形状 |
@@ -78,6 +84,15 @@ python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.2 --viewer 
 
 # 实时查看：气味源画成橙色球
 python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.5 --viewer live
+
+# 运行并记录：默认写 runs/<yyyyMMdd_HHMM>_<run.name>/，结束后打印指标
+python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.5 --viewer off
+
+# 只跑不记录；--out 可改运行目录的根
+python -m multifly.cli.demo --duration 0.01 --viewer off --no-record
+
+# 1× 回放：读运行目录里的 states.npz，关窗口即停
+python -m multifly.cli.demo --replay runs/20261210_1430_m2_n4
 ```
 
 `--seed` 可覆盖配置里的 seed。物理步长固定 `1e-4 s`，所以 live 模式是慢放：1 s 仿真时间 = 10,000 个物理步。`m1_turning_n2.yaml` 的 `steering.commands` 按蝇序号给出 `[左, 右]` 驱动，`[1.2, 0.4]` 与 `[0.4, 1.2]` 让两只蝇反向转。`m2_n4.yaml` 是 `controller.type: turning` + `steering.type: odor_taxis`：每只蝇用自己的 4 个嗅觉读数算出左右 DN，朝静态气味源走；`viewer.overlay: [odor]` 把源画成橙色球。4 蝇直走用 `m0_n4.yaml`。
@@ -103,9 +118,9 @@ $env:AI_OPERATOR = "pijiuyuya"
 ## 还没包含
 
 - 厌恶气味/多通道嗅觉；`viewer.overlay: [dn]`（转向指令 overlay）。
-- 录像/回放（`states.npz`、`viewer.mode: replay`）与 metrics/records。
+- 视频编码（`logging.video`）。
 - 蝇间碰撞（`world.inter_fly_collision`）。
-- 真正的 MuJoCo CI：PR 的 CI 只跑纯 Python 测试（不装 FlyGym）；周集成安装 `.[dev,sim]`，会跑 `slow`/`sim` 测试与 headless demo。
+- 真正的 MuJoCo CI：PR 的 CI 只跑纯 Python 测试（不装 FlyGym）；周集成安装 `.[dev,sim]`，会跑 `slow`/`sim` 测试、M3 记录集成测试与 headless demo（会留下一个运行目录）。
 - 报告入库：`reports/weekly/` 被 gitignore，CI 上传 artifact；需要长期保留时人工挑一份提交。
 
 ## 试跑记录
