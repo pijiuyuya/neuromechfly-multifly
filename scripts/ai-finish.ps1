@@ -24,6 +24,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# gh writes hints to stderr; PS 5.1 turns redirected stderr into a terminating
+# error under ErrorActionPreference=Stop. Run gh with Continue and keep stdout.
+function Invoke-Gh {
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $out = & gh @Arguments 2>$null
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $old
+    }
+    return @{ Output = $out; ExitCode = $code }
+}
+
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($root)) {
     throw "Not inside a git repository."
@@ -95,20 +111,20 @@ elseif (-not $hasOrigin) {
 
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($null -ne $gh -and $hasOrigin -and (-not $DryRun)) {
-    $prJson = & gh pr view --json number,isDraft,url 2>$null
-    if ($LASTEXITCODE -eq 0 -and $prJson) {
-        $pr = $prJson | ConvertFrom-Json
+    $prResult = Invoke-Gh @("pr", "view", "--json", "number,isDraft,url")
+    if ($prResult.ExitCode -eq 0 -and $prResult.Output) {
+        $pr = $prResult.Output | ConvertFrom-Json
         Write-Host "PR #$($pr.number): $($pr.url)"
         if ($pr.isDraft) {
             Write-Host ">> gh pr ready $($pr.number)"
-            & gh pr ready $pr.number
-            if ($LASTEXITCODE -ne 0) { Write-Warning "gh pr ready failed." }
+            $ready = Invoke-Gh @("pr", "ready", "$($pr.number)")
+            if ($ready.ExitCode -ne 0) { Write-Warning "gh pr ready failed." }
         }
         if (-not [string]::IsNullOrWhiteSpace($Verification)) {
             $comment = "Verification: $Verification"
             Write-Host ">> gh pr comment $($pr.number) --body `"$comment`""
-            & gh pr comment $pr.number --body $comment
-            if ($LASTEXITCODE -ne 0) { Write-Warning "gh pr comment failed." }
+            $commented = Invoke-Gh @("pr", "comment", "$($pr.number)", "--body", $comment)
+            if ($commented.ExitCode -ne 0) { Write-Warning "gh pr comment failed." }
         }
     }
     else {

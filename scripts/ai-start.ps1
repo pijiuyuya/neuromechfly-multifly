@@ -30,6 +30,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# gh writes hints to stderr; PS 5.1 turns redirected stderr into a terminating
+# error under ErrorActionPreference=Stop. Run gh with Continue and keep stdout.
+function Invoke-Gh {
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $out = & gh @Arguments 2>$null
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $old
+    }
+    return @{ Output = $out; ExitCode = $code }
+}
+
 function Invoke-Git {
     param([Parameter(Mandatory = $true)][string[]]$Arguments)
     Write-Host ">> git $($Arguments -join ' ')"
@@ -104,8 +120,8 @@ else {
 }
 
 if ($useGitHub) {
-    $auth = & gh auth status 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    $auth = Invoke-Gh @("auth", "status")
+    if ($auth.ExitCode -ne 0) {
         Write-Warning "gh is not authenticated. Run: gh auth login"
         $useGitHub = $false
     }
@@ -113,9 +129,9 @@ if ($useGitHub) {
 
 if ($useGitHub) {
     Write-Host "Open pull requests:"
-    $prJson = & gh pr list --state open --json number,title,body,headRefName 2>$null
-    if ($LASTEXITCODE -eq 0 -and $prJson) {
-        $prs = $prJson | ConvertFrom-Json
+    $prResult = Invoke-Gh @("pr", "list", "--state", "open", "--json", "number,title,body,headRefName")
+    if ($prResult.ExitCode -eq 0 -and $prResult.Output) {
+        $prs = $prResult.Output | ConvertFrom-Json
         foreach ($pr in $prs) {
             Write-Host ("  #{0} {1} ({2})" -f $pr.number, $pr.title, $pr.headRefName)
             foreach ($p in $Paths) {
@@ -148,7 +164,8 @@ Draft opened by ``ai-start.ps1``.
 "@
 
 if (-not $DryRun) {
-    Set-Content -Path $bodyPath -Value $body -Encoding UTF8
+    # Write UTF-8 without BOM so the PR body does not start with a stray BOM.
+    [IO.File]::WriteAllText($bodyPath, $body, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "PR body draft: $bodyPath"
 }
 
@@ -164,8 +181,8 @@ if ($useGitHub) {
     )
     Write-Host ">> gh $($prArgs -join ' ')"
     if (-not $DryRun) {
-        $prUrl = (& gh @prArgs | Select-Object -Last 1)
-        if ($LASTEXITCODE -ne 0) {
+        $created = Invoke-Gh $prArgs
+        if ($created.ExitCode -ne 0) {
             Write-Warning "gh pr create with label failed; retrying without label."
             $prArgs = @(
                 "pr", "create", "--draft",
@@ -174,13 +191,14 @@ if ($useGitHub) {
                 "--title", $title,
                 "--body-file", $bodyPath
             )
-            $prUrl = (& gh @prArgs | Select-Object -Last 1)
-            if ($LASTEXITCODE -ne 0) {
+            $created = Invoke-Gh $prArgs
+            if ($created.ExitCode -ne 0) {
                 throw "gh pr create failed."
             }
         }
+        $prUrl = @($created.Output) | Select-Object -Last 1
         if ($Kind -eq "spike" -and $prUrl) {
-            & gh pr edit $prUrl --add-label "spike" 2>$null | Out-Null
+            Invoke-Gh @("pr", "edit", "$prUrl", "--add-label", "spike") | Out-Null
         }
         Write-Host "Draft PR: $prUrl"
     }

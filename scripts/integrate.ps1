@@ -26,6 +26,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# gh writes hints to stderr; PS 5.1 turns redirected stderr into a terminating
+# error under ErrorActionPreference=Stop. Run gh with Continue and keep stdout.
+function Invoke-Gh {
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $out = & gh @Arguments 2>$null
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $old
+    }
+    return @{ Output = $out; ExitCode = $code }
+}
+
 function Get-IsoWeek {
     param([datetime]$Date)
     # Work with date-only values: mixing in the current time of day makes
@@ -126,9 +142,9 @@ if (-not $SkipDemo) {
 $prList = "(gh unavailable)"
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($null -ne $gh) {
-    $prJson = & gh pr list --state open --json number,title,headRefName 2>$null
-    if ($LASTEXITCODE -eq 0 -and $prJson) {
-        $prs = $prJson | ConvertFrom-Json
+    $prResult = Invoke-Gh @("pr", "list", "--state", "open", "--json", "number,title,headRefName")
+    if ($prResult.ExitCode -eq 0 -and $prResult.Output) {
+        $prs = $prResult.Output | ConvertFrom-Json
         if ($prs.Count -eq 0) {
             $prList = "(none)"
         }

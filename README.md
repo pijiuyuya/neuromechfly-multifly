@@ -9,7 +9,9 @@
 | 文件 | 用途 |
 |---|---|
 | `AGENTS.md` | 两边 AI 的共享上下文包；开工前必读 |
+| `CLAUDE.md` | Claude Code 入口（`@AGENTS.md`），不重复规则 |
 | `docs/agents/workflow.md` | 任务分级、draft PR、收尾、周集成 |
+| `docs/agents/review.md` | AI 预审清单；AI 评论不是 approval |
 | `docs/agents/policy.md` | 安全、权限、prompt injection |
 | `docs/agents/roster.md` | 每周 integrator 轮值 |
 | `docs/agents/labels.md` | GitHub 标签约定与创建命令 |
@@ -56,9 +58,9 @@ $env:AI_OPERATOR = "A"
 ## 前置条件
 
 - Git
-- GitHub CLI（`gh`）用于自动开 PR；没有也能本地跑，只是要手动 push/开 PR
+- GitHub CLI（`gh`）用于自动开 PR；先 `gh auth login`。没有也能本地跑，只是要手动 push/开 PR
 - Windows PowerShell 5.1（脚本兼容 5.1）
-- GitHub 仓库的 `main` 需要 protected branches；先确认套餐是否支持
+- GitHub 仓库的 `main` 需要 protected branches；个人私有仓库已实测支持，merge queue 不可用也不需要
 
 ## 重要约定
 

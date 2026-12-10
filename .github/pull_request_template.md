@@ -54,3 +54,9 @@ Output:
 - [ ] CI green
 - [ ] PR is < 400 changed lines (or split is explained)
 - [ ] No force push; no direct push to `main`
+
+## Review
+
+- [ ] Reviewer's AI pre-review posted (see `docs/agents/review.md`; AI comments are not an approval)
+- [ ] Human reviewer signed off
+- [ ] Solo bootstrap exception recorded, if there is no second reviewer yet
