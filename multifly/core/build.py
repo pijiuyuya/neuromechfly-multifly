@@ -87,7 +87,10 @@ def _build_viewer(cfg: Config, env: Environment) -> tuple[Viewer, object | None]
     if not cfg.viewer.enabled or cfg.viewer.mode == "off":
         return HeadlessViewer(), None
     if cfg.viewer.mode == "replay":
-        raise NotImplementedError("viewer.mode='replay' lands with states.npz recording")
+        raise ValueError(
+            "viewer.mode='replay' is not a live simulation; use "
+            "`python -m multifly.cli.demo --replay <run_dir>`"
+        )
     if "dn" in cfg.viewer.overlay:
         raise NotImplementedError(
             "viewer.overlay='dn' needs recorded steering commands; use ['odor'] or []"
@@ -99,3 +102,23 @@ def _build_viewer(cfg: Config, env: Environment) -> tuple[Viewer, object | None]
 
     odor_sources = cfg.world.odor_sources if "odor" in cfg.viewer.overlay else ()
     return LiveViewer(), FlyGymScene(env, odor_sources=odor_sources)  # type: ignore[arg-type]
+
+
+def build_replay(cfg: Config) -> tuple[Environment, object]:
+    """Build an environment and a scene handle for replaying ``states.npz``.
+
+    The caller owns both and must close the scene before the environment.
+    Playback itself lives in :class:`multifly.viewers.replay.ReplayViewer`.
+    """
+
+    from multifly.adapters.flygym_env import FlyGymEnvironment
+    from multifly.adapters.flygym_viewer import FlyGymScene
+
+    env = FlyGymEnvironment(cfg)
+    try:
+        odor_sources = cfg.world.odor_sources if "odor" in cfg.viewer.overlay else ()
+        scene = FlyGymScene(env, odor_sources=odor_sources)  # type: ignore[arg-type]
+    except Exception:
+        env.close()
+        raise
+    return env, scene

@@ -15,6 +15,54 @@ def test_defaults_are_valid() -> None:
     assert cfg.controller.type == "straight"
     assert cfg.steering.type == "none"
     assert cfg.steering.commands == []
+    assert cfg.logging.enabled is True
+    assert cfg.logging.interval_steps == 500
+    assert cfg.logging.states_every == 10
+    assert cfg.logging.senses == ["odor"]
+    assert cfg.metrics.success_radius == 2.0
+
+
+def test_run_name_must_be_a_safe_directory_name() -> None:
+    with pytest.raises(ValidationError, match="run.name"):
+        Config.model_validate({"run": {"name": "nested/demo"}})
+    with pytest.raises(ValidationError, match="run.name"):
+        Config.model_validate({"run": {"name": "-starts-with-dash"}})
+
+
+def test_logging_interval_must_be_a_whole_number_of_steps() -> None:
+    with pytest.raises(ValidationError, match="integer multiple"):
+        Config.model_validate({"logging": {"interval": 0.00015}})
+
+
+def test_logging_cadences_must_divide_one_another() -> None:
+    with pytest.raises(ValidationError, match="divide"):
+        Config.model_validate({"logging": {"interval": 0.05, "states_every": 7}})
+
+
+def test_states_may_be_sparser_than_the_jsonl_interval() -> None:
+    cfg = Config.model_validate({"logging": {"interval": 0.05, "states_every": 1000}})
+    assert cfg.logging.states_every == 1000
+
+
+def test_logging_senses_must_be_known() -> None:
+    with pytest.raises(ValidationError, match="unknown keys"):
+        Config.model_validate({"logging": {"senses": ["odor", "smell"]}})
+
+
+def test_logging_senses_must_not_repeat() -> None:
+    with pytest.raises(ValidationError, match="duplicate"):
+        Config.model_validate({"logging": {"senses": ["odor", "odor"]}})
+
+
+def test_logging_senses_may_be_empty() -> None:
+    cfg = Config.model_validate({"logging": {"senses": []}})
+    assert cfg.logging.senses == []
+
+
+@pytest.mark.parametrize("radius", [0.0, -1.0])
+def test_success_radius_must_be_positive(radius: float) -> None:
+    with pytest.raises(ValidationError, match="success_radius"):
+        Config.model_validate({"metrics": {"success_radius": radius}})
 
 
 def test_decision_steps_converts_the_interval() -> None:

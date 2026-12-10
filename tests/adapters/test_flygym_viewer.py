@@ -61,3 +61,50 @@ def test_invalid_source_shape_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="shape"):
         draw_odor_markers(scene, np.zeros((2, 2)))
+
+
+_FREE_BODY_XML = """
+<mujoco>
+  <worldbody>
+    <body name="body" pos="0 0 0">
+      <freejoint/>
+      <geom type="sphere" size="0.1"/>
+    </body>
+  </worldbody>
+</mujoco>
+"""
+
+
+def _free_body():
+    mujoco = pytest.importorskip("mujoco")
+    model = mujoco.MjModel.from_xml_string(_FREE_BODY_XML)
+    return mujoco, model, mujoco.MjData(model)
+
+
+def test_apply_state_writes_qpos_qvel_and_forward_kinematics() -> None:
+    from multifly.adapters.flygym_viewer import apply_state
+
+    _, model, data = _free_body()
+    qpos = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0])
+    qvel = np.arange(6, dtype=np.float64)
+
+    apply_state(model, data, qpos, qvel)
+
+    np.testing.assert_allclose(data.qpos, qpos)
+    np.testing.assert_allclose(data.qvel, qvel)
+    np.testing.assert_allclose(data.xpos[1], [1.0, 2.0, 3.0])
+
+
+def test_apply_state_rejects_bad_shapes_and_values() -> None:
+    from multifly.adapters.flygym_viewer import apply_state
+
+    _, model, data = _free_body()
+    good_qpos = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0])
+    good_qvel = np.zeros(6)
+
+    with pytest.raises(ValueError, match="qpos"):
+        apply_state(model, data, np.zeros(6), good_qvel)
+    with pytest.raises(ValueError, match="qvel"):
+        apply_state(model, data, good_qpos, np.zeros(5))
+    with pytest.raises(ValueError, match="NaN"):
+        apply_state(model, data, np.full(7, np.nan), good_qvel)

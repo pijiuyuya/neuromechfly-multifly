@@ -53,6 +53,32 @@ def draw_odor_markers(scene: mujoco.MjvScene, sources: Sequence[Sequence[float]]
     scene.ngeom = count
 
 
+def apply_state(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    qpos: np.ndarray,
+    qvel: np.ndarray,
+) -> None:
+    """Copy a recorded state into ``data`` and recompute derived quantities.
+
+    Replay uses this instead of ``mj_step``: it never integrates physics.
+    ``mj_forward`` refreshes everything rendering depends on (cameras,
+    contacts, actuator lengths).
+    """
+
+    qpos = np.asarray(qpos, dtype=np.float64)
+    qvel = np.asarray(qvel, dtype=np.float64)
+    if qpos.shape != (model.nq,):
+        raise ValueError(f"qpos must have shape ({model.nq},), got {qpos.shape}")
+    if qvel.shape != (model.nv,):
+        raise ValueError(f"qvel must have shape ({model.nv},), got {qvel.shape}")
+    if not np.all(np.isfinite(qpos)) or not np.all(np.isfinite(qvel)):
+        raise ValueError("qpos/qvel contains NaN or infinity")
+    data.qpos[:] = qpos
+    data.qvel[:] = qvel
+    mujoco.mj_forward(model, data)
+
+
 class FlyGymScene:
     """Thin wrapper around ``mujoco.viewer.launch_passive``."""
 
@@ -64,7 +90,9 @@ class FlyGymScene:
     ) -> None:
         # launch_passive must be called on the main thread; the composition
         # root and the run loop both stay on the main thread.
-        self._handle = mujoco.viewer.launch_passive(env.mj_model, env.mj_data)
+        self._model = env.mj_model
+        self._data = env.mj_data
+        self._handle = mujoco.viewer.launch_passive(self._model, self._data)
         self._odor_sources = np.asarray(odor_sources, dtype=np.float64).reshape(-1, 3)
         # MuJoCo's default free camera sits 2 mm from the origin, which is
         # inside the fly spawn circle. Frame the whole arena instead.
@@ -73,6 +101,12 @@ class FlyGymScene:
         cam.distance = 45.0
         cam.azimuth = 90.0
         cam.elevation = -35.0
+
+    def show_state(self, qpos: np.ndarray, qvel: np.ndarray) -> None:
+        """Render a recorded state without advancing the simulation."""
+
+        apply_state(self._model, self._data, qpos, qvel)
+        self.sync()
 
     def sync(self) -> None:
         scene = self._handle.user_scn
