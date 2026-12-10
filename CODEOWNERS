@@ -1,0 +1,16 @@
+# CODEOWNERS — replace @YOUR_GITHUB_HANDLE before enabling branch protection.
+#
+# GitHub does not enforce rules whose owners it cannot resolve. After copying
+# this file into the repository, uncomment the rules and put the real handles
+# (both people, or a team) on the right.
+#
+# Protected paths: contract, CI, vendor, dependency and release files.
+# AI may draft changes, but a human must approve.
+
+# /multifly/core/contracts.py   @YOUR_GITHUB_HANDLE
+# /.github/                     @YOUR_GITHUB_HANDLE
+# /vendor/                      @YOUR_GITHUB_HANDLE
+# /pyproject.toml               @YOUR_GITHUB_HANDLE
+# /environment.yml              @YOUR_GITHUB_HANDLE
+# /CODEOWNERS                   @YOUR_GITHUB_HANDLE
+# /docs/agents/policy.md        @YOUR_GITHUB_HANDLE

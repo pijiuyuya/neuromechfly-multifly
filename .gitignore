@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Experiment outputs (keep configs; not raw runs/videos)
+runs/
+# Weekly integration reports are generated evidence, uploaded as CI artifacts.
+reports/weekly/
+*.npz
+*.mp4
+*.avi
+*.mov
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Local AI scratch (not committed)
+.ai/

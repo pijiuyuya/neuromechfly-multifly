@@ -1,0 +1,53 @@
+name: weekly-integration
+
+on:
+  schedule:
+    # Wednesday 02:17 UTC (off the :00 mark on purpose)
+    - cron: "17 2 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  integrate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Run integration
+        shell: pwsh
+        run: ./scripts/integrate.ps1
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-integration
+          path: reports/weekly/
+          if-no-files-found: warn
+
+      - name: Open failure issue
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $week = Get-Date -Format "yyyy-'W'ww"
+          $title = "Integration failed: $week"
+          $body = "The weekly integration failed. See the weekly-integration artifact and reports/weekly/."
+          $url = gh issue create --title $title --body $body
+          if ($LASTEXITCODE -eq 0 -and $url) {
+            gh issue edit $url --add-label integration-red
+          }
