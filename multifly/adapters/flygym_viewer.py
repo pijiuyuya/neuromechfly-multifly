@@ -18,6 +18,13 @@ class FlyGymScene:
         # launch_passive must be called on the main thread; the composition
         # root and the run loop both stay on the main thread.
         self._handle = mujoco.viewer.launch_passive(env.mj_model, env.mj_data)
+        # MuJoCo's default free camera sits 2 mm from the origin, which is
+        # inside the fly spawn circle. Frame the whole arena instead.
+        cam = self._handle.cam
+        cam.lookat[:] = (0.0, 0.0, 1.0)
+        cam.distance = 45.0
+        cam.azimuth = 90.0
+        cam.elevation = -35.0
 
     def sync(self) -> None:
         self._handle.sync()
