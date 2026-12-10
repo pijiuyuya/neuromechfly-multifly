@@ -27,11 +27,20 @@
 5. **跳过测试/没有 demo 时报告仍写 PASS**：现在分别写 `SKIPPED (no pyproject)` 与 `MISSING`，避免假绿。
 6. 计划文档与脚本的 PR body 路径不一致（`.github/ai-pr.md` vs `.git/ai-pr-body.md`）：文档已统一为脚本实际使用的 `.git/ai-pr-body.md`。
 
+## 真实仓库试跑（同日）
+
+- 仓库：<https://github.com/pijiuyuya/neuromechfly-multifly>（private，个人账号）。
+- 环境：`gh 2.106.1`，账号 `pijiuyuya`。
+- `ai-start.ps1` 生成 draft PR #1（label `ai`）；`ai-finish.ps1` push、转 ready、贴验证评论，均正常。
+- PR CI `checks` 通过（约 1 分钟）；`main` 保护已启用：1 review、required check `checks`、strict、禁 force push/删除，`enforce_admins=false`。
+- `integrate.ps1 -AllowBranch` 在真实 remote 上 PASS，报告列出 open PR。
+- 新发现问题：`gh` 2.106 会往 stderr 打提示，PS 5.1 在 `ErrorActionPreference=Stop` 下把 `2>$null` 当成终止错误；三个脚本已改用 `Invoke-Gh`。PR body 的 UTF-8 BOM 也已去掉。
+- PR #1 未合并：作者不能自审，需要第二人 review，或管理员在 UI 里 bypass。合并前 `main` 上仍是旧脚本。
+
 ## 没能测的
 
-- **`gh` 相关路径全部未跑**：自动 push、`gh pr create --draft`、`gh pr ready`、PR 评论、`gh pr list` 路径重叠提示。需要先 `winget install --id GitHub.cli -e` 并 `gh auth login`。
-- **GitHub 服务端门禁**：protected branch、required checks、merge queue 需要真实仓库和套餐，脚本层无法验证。
-- **GitHub Actions 运行时**：两个 workflow 只做了 YAML 解析，没有在 Actions 上跑过。
+- **PR 合并与 review 流程**：PR #1 停在「ready + CI 绿」，没有第二人账号可批准，也没有走管理员 bypass。
+- **周集成的定时触发**：只在本地跑过 `integrate.ps1`；Actions 的 schedule 尚未触发（可手动 dispatch 验证）。
 - **真实 Python 检查**：仓库里没有 `pyproject.toml`，`dev.ps1` 走的是跳过分支；ruff/pytest 未验证。
 
 ## 已知限制（试运行阶段接受）
