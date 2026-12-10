@@ -25,7 +25,7 @@ def _fly(name: str = "fly0") -> FlyObservation:
         name=name,
         pos=np.zeros(3),
         quat=np.array([1.0, 0.0, 0.0, 0.0]),
-        odor=np.zeros(4),
+        senses={"odor": np.zeros(4)},
     )
 
 

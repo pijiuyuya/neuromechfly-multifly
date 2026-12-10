@@ -15,7 +15,7 @@ def make_snapshot() -> Snapshot:
                 name="fly0",
                 pos=np.zeros(3),
                 quat=np.array([1.0, 0.0, 0.0, 0.0]),
-                odor=np.zeros(4),
+                senses={"odor": np.zeros(4)},
             ),
         ),
         odor_sources=np.zeros((1, 3)),

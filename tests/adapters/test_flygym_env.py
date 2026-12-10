@@ -48,9 +48,9 @@ def test_multi_fly_reset_step_and_snapshot(n_flies: int) -> None:
             assert fly.pos.shape == (3,)
             assert fly.quat.shape == (4,)
             assert np.linalg.norm(fly.quat) == pytest.approx(1.0)
-            assert fly.odor.shape == (4,)
-            assert fly.contact is not None
-            assert fly.contact.shape == (36, 3)
+            assert set(fly.senses) == {"odor", "contact"}
+            assert fly.senses["odor"].shape == (4,)
+            assert fly.senses["contact"].shape == (36, 3)
 
         controllers = _controllers(env)
         for _ in range(2):
@@ -108,7 +108,7 @@ def test_odor_matches_independent_inverse_square_model() -> None:
             point = positions[body] + world_offset
             expected[index] = peak / np.sum((point - source) ** 2)
 
-        np.testing.assert_allclose(obs.fly("fly0").odor, expected, rtol=1e-10)
+        np.testing.assert_allclose(obs.fly("fly0").senses["odor"], expected, rtol=1e-10)
     finally:
         env.close()
 

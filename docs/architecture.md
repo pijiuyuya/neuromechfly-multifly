@@ -29,7 +29,7 @@ core             core/                            契约、配置、循环、组
 ```text
 multifly/
   core/
-    contracts.py      FlyObservation / FlyAction / Observation / Snapshot / Protocol
+    contracts.py      FlyObservation / SenseSpec / FlyAction / Observation / Snapshot / Protocol
     gait.py           后端无关的 GaitCycle（adapter 采样、controller 消费）
     config.py         pydantic v2 严格配置；YAML 读写与指纹
     registry.py       组件注册表（按字符串名挑实现）
@@ -91,6 +91,7 @@ load_config(path)
 | 物理后端（MJX、Isaac） | 新 `Environment` adapter | controllers、steering、metrics、viewer（Snapshot 契约不变） |
 | 转向算法 | 新 `SteeringPolicy` | CPG/controller、环境 |
 | 步态/CPG | 新 `Controller` | 气味策略、环境 |
+| 新增观测模态（温度、气流、视觉） | `SENSE_SPECS` 加 key；adapter 填充 `senses` | `FlyObservation` 类型、控制器/策略协议、循环 |
 | 显示方式 | 新 `Viewer` | 物理、控制器 |
 | 统计指标 | 新 `Metric` | 其它全部 |
 | 记录格式 | 新 `Recorder` | 其它全部 |
@@ -116,7 +117,7 @@ load_config(path)
 ## 7. 错误处理
 
 - 配置错误：pydantic 在启动时抛 `ValidationError`，不进入仿真。
-- 契约错误：dataclass 构造时抛 `ValueError`（形状、NaN、重复蝇名）。
+- 契约错误：dataclass 构造时抛 `ValueError`（形状、NaN、未知 sense key、重复蝇名）。
 - 物理发散：adapter 在每步后检查 `qpos/qvel` 是否有限，发现 NaN/Inf 时抛 `RuntimeError` 并停止，不静默继续。
 - 不支持的配置（例如 M0 的 `inter_fly_collision=true`）：启动时显式报错，不悄悄忽略。
 

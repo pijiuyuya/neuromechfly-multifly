@@ -11,7 +11,8 @@
 已经落地：
 
 - 严格的配置 schema（pydantic v2）与 YAML 加载
-- `multifly/core/contracts.py`：`FlyObservation` / `FlyAction` / `SteeringCommand` / `Observation` / `Snapshot` 与全部 Protocol（`CONTRACT_VERSION = 0.2.0`）
+- `multifly/core/contracts.py`：`FlyObservation` / `SenseSpec` / `FlyAction` / `SteeringCommand` / `Observation` / `Snapshot` 与全部 Protocol（`CONTRACT_VERSION = 0.3.0`）
+- 感官读数统一放在 `FlyObservation.senses`：`SENSE_SPECS` 声明每个模态的 shape / dtype / 单位 / 坐标系；当前有 `odor`、`contact`，新增温度、气流、视觉只需注册并填充，不改观测类型
 - FlyGym 2.1.0 多蝇 adapter：同一 `Simulation` 里 2–4 只蝇；静态气味场由本项目平移到 adapter 层（2.1.0 不再自带嗅觉 API）
 - 预编程三角步态直走控制器（`controller.type: straight`）
 - CPG 转向控制器（`controller.type: turning`），从官方 `HybridTurningNMF` 移植控制律，不依赖单蝇仿真类
@@ -20,7 +21,7 @@
 - 固定步长 `Loop` + 组装根 `core/build.py`
 - demo CLI、依赖方向测试、CI（`ruff` + 纯 Python 测试）
 
-M2 范围外：厌恶气味/多通道嗅觉（需要契约变更）、`viewer.overlay: [dn]`、蝇间碰撞（`world.inter_fly_collision=false` 时天然无碰撞，置 `true` 会显式报未实现）、录像/回放（`states.npz`）。
+M2 范围外：厌恶气味/多通道嗅觉（需把 `odor` 扩成 `(k, 4)`，契约变更）、`viewer.overlay: [dn]`、蝇间碰撞（`world.inter_fly_collision=false` 时天然无碰撞，置 `true` 会显式报未实现）、录像/回放（`states.npz`）。
 
 ## 仓库结构
 

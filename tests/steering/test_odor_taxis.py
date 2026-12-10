@@ -14,7 +14,7 @@ def make_obs(odor: list[float]) -> FlyObservation:
         name="fly0",
         pos=np.zeros(3),
         quat=np.array([1.0, 0.0, 0.0, 0.0]),
-        odor=np.asarray(odor, dtype=np.float64),
+        senses={"odor": np.asarray(odor, dtype=np.float64)},
     )
 
 
@@ -95,7 +95,7 @@ def test_reset_does_not_change_the_policy() -> None:
     ],
 )
 def test_non_finite_odor_is_treated_as_straight(odor: list[float]) -> None:
-    obs = SimpleNamespace(odor=np.asarray(odor, dtype=np.float64))
+    obs = SimpleNamespace(senses={"odor": np.asarray(odor, dtype=np.float64)})
 
     assert make_policy().command(obs) == SteeringCommand(1.0, 1.0)  # type: ignore[arg-type]
 

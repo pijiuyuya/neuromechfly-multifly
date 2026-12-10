@@ -59,7 +59,7 @@ _DOF_SPECS = (
     ("tibia", "tarsus1", "pitch"),
 )
 
-#: ``FlyObservation.contact`` order: 6 legs x these 6 segments.
+#: ``senses["contact"]`` order: 6 legs x these 6 segments.
 _CONTACT_LINKS = ("tibia", "tarsus1", "tarsus2", "tarsus3", "tarsus4", "tarsus5")
 
 #: Legacy ``OdorArena`` sensor points as ``(body segment, offset in mm)``.
@@ -89,7 +89,7 @@ class FlyGymEnvironment:
         widths = {len(row) for row in cfg.world.peak_intensity}
         if widths != {1}:
             raise NotImplementedError(
-                "FlyObservation.odor is scalar per sensor; multi-dimensional "
+                "The odor sense is scalar per sensor; multi-dimensional "
                 f"odor isn't supported yet (peak_intensity row widths {sorted(widths)})."
             )
 
@@ -277,8 +277,10 @@ class FlyGymEnvironment:
                     name=name,
                     pos=positions[thorax],
                     quat=rotations[thorax],
-                    odor=self._odor_reading(name, positions, rotations),
-                    contact=contact,
+                    senses={
+                        "odor": self._odor_reading(name, positions, rotations),
+                        "contact": contact,
+                    },
                 )
             )
         return Observation(

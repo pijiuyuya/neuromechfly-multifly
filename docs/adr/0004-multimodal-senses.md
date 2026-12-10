@@ -112,12 +112,14 @@ construction, so the container needs a companion specification.
    | key | shape | dtype | unit | frame | axis order |
    |---|---|---|---|---|---|
    | `odor` | `(4,)` | float64 | a.u. | sensor | `LMax, RMax, LAntenna, RAntenna` |
-   | `contact` | `(n, 3)` | float64 | N | world | 6 legs × (tibia, tarsus1-5), then x/y/z |
+   | `contact` | `(n, 3)` | float64 | µN | world | 6 legs × (tibia, tarsus1-5), then x/y/z |
 
-   `n` is 36 with the current adapter. The adapter emits both keys every
-   step. `OdorTaxisPolicy` reads `obs.senses["odor"]`; its numerical behavior
-   is unchanged. The old `contact=None` case becomes "the `contact` key is
-   absent".
+   `n` is 36 with the current adapter. The model uses mm-g-s, so its force
+   unit is `g·mm/s² = 1e-6 N`; the fly's weight `m·g` is about 20 model
+   units, matching its ~2 mg mass. The adapter
+   emits both keys every step. `OdorTaxisPolicy` reads `obs.senses["odor"]`;
+   its numerical behavior is unchanged. The old `contact=None` case becomes
+   "the `contact` key is absent".
 
 5. **A small access helper.** `FlyObservation.sense(key)` returns the array
    and raises `KeyError` naming the available keys when the sense is absent.
@@ -217,12 +219,12 @@ construction, so the container needs a companion specification.
 
 ## Follow-up
 
-- [ ] ADR + issue (this PR; issue #14)
-- [ ] Contract implementation: `SenseSpec`, `SENSE_SPECS`,
+- [x] ADR + issue (PR #15; issue #14)
+- [x] Contract implementation: `SenseSpec`, `SENSE_SPECS`,
   `FlyObservation.senses`, `sense()`, tests; `CONTRACT_VERSION` `0.3.0`
-- [ ] Adapter: emit `odor` and `contact` under `senses`; tests
-- [ ] Steering: `OdorTaxisPolicy` reads `senses["odor"]`; tests
-- [ ] Docs: `docs/contracts.md`, `docs/data_format.md`,
+- [x] Adapter: emit `odor` and `contact` under `senses`; tests
+- [x] Steering: `OdorTaxisPolicy` reads `senses["odor"]`; tests
+- [x] Docs: `docs/contracts.md`, `docs/data_format.md`,
   `docs/architecture.md`, `README.md`
 - [ ] Vision spike: `fly.add_vision()`, multi-fly eye-camera naming, render
   cost, update rate, cache; no commitment to ship
