@@ -11,6 +11,7 @@ from multifly.core.contracts import (
     FlyObservation,
     Observation,
     Snapshot,
+    SteeringCommand,
     check_contract_version,
 )
 
@@ -90,6 +91,27 @@ def test_fly_observation_is_frozen() -> None:
     fly = make_fly()
     with pytest.raises(FrozenInstanceError):
         fly.name = "other"
+
+
+def test_steering_command_accepts_the_official_range() -> None:
+    command = SteeringCommand(left=-0.5, right=1.5)
+    assert command.left == -0.5
+    assert command.right == 1.5
+    assert isinstance(command.left, float)
+
+
+@pytest.mark.parametrize("value", [-0.5001, 1.5001, np.nan, np.inf, -np.inf])
+def test_steering_command_rejects_out_of_range_or_non_finite(value: float) -> None:
+    with pytest.raises(ValueError, match="SteeringCommand"):
+        SteeringCommand(left=value, right=1.0)
+    with pytest.raises(ValueError, match="SteeringCommand"):
+        SteeringCommand(left=1.0, right=value)
+
+
+def test_steering_command_is_frozen() -> None:
+    command = SteeringCommand(left=1.0, right=0.5)
+    with pytest.raises(FrozenInstanceError):
+        command.left = 0.0
 
 
 def test_fly_action_validates_joint_and_adhesion_counts() -> None:
