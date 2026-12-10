@@ -20,8 +20,9 @@ from __future__ import annotations
 import numpy as np
 
 from multifly.controllers.cpg import CPGNetwork
-from multifly.controllers.straight_walk import TWO_PI, GaitCycle, sample_leg
+from multifly.controllers.straight_walk import TWO_PI, sample_leg
 from multifly.core.contracts import FlyAction, FlyObservation, SteeringCommand
+from multifly.core.gait import GaitCycle
 
 #: Tripod phase biases, identical to FlyGym's ``_tripod_phase_biases``.
 TRIPOD_PHASE_BIASES = np.pi * np.array(

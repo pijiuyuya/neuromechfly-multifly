@@ -12,7 +12,7 @@ from importlib.resources import files
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from multifly.controllers.straight_walk import GaitCycle
+from multifly.core.gait import GaitCycle
 
 _LEGS = ("lf", "lm", "lh", "rf", "rm", "rh")
 

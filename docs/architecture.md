@@ -18,6 +18,7 @@ core             core/                            契约、配置、循环、组
 - `core` 不 import `flygym`、`mujoco`、`dm_control`、`matplotlib`、`torch`（`dm_control` 是迁移前的遗留，仍由边界测试禁止）。
 - `controllers`、`steering`、`metrics`、`records`、`viewers` 同样不 import 上述库。
 - 只有 `adapters/` 可以 import FlyGym/MuJoCo。Viewer 需要的底层句柄由 adapter 创建，再以不透明 `SceneHandle` 传给 `Viewer.open()`。
+- `adapters/` 只能 import `core/`（和自己）；不得 import `controllers/`、`steering/`、`viewers/`。共享的数据类型放 `core/`，例如 `core/gait.py` 的 `GaitCycle`。
 - 跨层只通过 `multifly/core/contracts.py` 的 dataclass / Protocol 通信。
 - `core/build.py` 是组装根：允许 import `adapters`（函数内延迟 import）、`controllers`、`steering`、`viewers`；其它 `core/*` 不允许 import `adapters`。
 
@@ -29,6 +30,7 @@ core             core/                            契约、配置、循环、组
 multifly/
   core/
     contracts.py      FlyObservation / FlyAction / Observation / Snapshot / Protocol
+    gait.py           后端无关的 GaitCycle（adapter 采样、controller 消费）
     config.py         pydantic v2 严格配置；YAML 读写与指纹
     registry.py       组件注册表（按字符串名挑实现）
     loop.py           固定步长循环：steering.command -> controller.act -> env.step -> viewer.update
