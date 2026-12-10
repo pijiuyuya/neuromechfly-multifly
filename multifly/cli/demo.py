@@ -9,6 +9,7 @@ python -m multifly.cli.demo --config configs/default.yaml --viewer off
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 from multifly.core.build import build
@@ -52,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"multifly: {cfg.flies.n} flies, {cfg.controller.type} controller, "
-        f"{cfg.run.duration:g} s, viewer={cfg.viewer.mode}"
+        f"{cfg.steering.type} steering, {cfg.run.duration:g} s, viewer={cfg.viewer.mode}"
     )
     print("Building simulation (first run loads the MuJoCo model)...")
     stack = build(cfg)
@@ -63,16 +64,30 @@ def main(argv: list[str] | None = None) -> int:
         timestep=SIM_TIMESTEP,
         duration=cfg.run.duration,
         sync_every=cfg.viewer.sync_every,
+        steering=stack.steering,
+        decision_every=cfg.controller.decision_steps,
     )
 
     try:
         result = loop.run(seed=cfg.run.seed)
+        final_obs = stack.env.snapshot().obs
     finally:
         stack.env.close()
 
     reason = "viewer closed" if result.stopped_by_viewer else "finished"
     print(f"multifly: {reason} after {result.steps} steps ({result.sim_time:.4f} s simulated)")
+    for name in stack.env.fly_names:
+        fly = final_obs.fly(name)
+        pos = ", ".join(f"{value:.2f}" for value in fly.pos)
+        print(f"multifly: {name} at [{pos}] mm, heading {_heading_deg(fly.quat):+.1f} deg")
     return 0
+
+
+def _heading_deg(quat) -> float:
+    """Yaw angle from a wxyz quaternion, in degrees."""
+
+    w, x, y, z = quat
+    return math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
 
 
 if __name__ == "__main__":

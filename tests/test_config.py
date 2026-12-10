@@ -13,6 +13,14 @@ def test_defaults_are_valid() -> None:
     assert cfg.flies.n == 2
     assert cfg.world.odor_sources == [(25.0, 0.0, 1.5)]
     assert cfg.controller.type == "straight"
+    assert cfg.steering.type == "none"
+    assert cfg.steering.commands == []
+
+
+def test_decision_steps_converts_the_interval() -> None:
+    assert Config().controller.decision_steps == 500
+    cfg = Config.model_validate({"controller": {"decision_interval": 0.01}})
+    assert cfg.controller.decision_steps == 100
 
 
 def test_yaml_roundtrip(tmp_path: Path) -> None:
@@ -53,6 +61,43 @@ def test_follow_fly_must_exist() -> None:
         Config.model_validate({"flies": {"n": 2}, "viewer": {"follow_fly": 2}})
 
 
+def test_scripted_steering_requires_a_turning_controller() -> None:
+    with pytest.raises(ValidationError, match="requires controller.type='turning'"):
+        Config.model_validate(
+            {
+                "flies": {"n": 2},
+                "steering": {"type": "scripted", "commands": [[1.0, 1.0], [1.0, 1.0]]},
+            }
+        )
+
+
+def test_scripted_steering_needs_one_command_per_fly() -> None:
+    with pytest.raises(ValidationError, match="has 1 entries"):
+        Config.model_validate(
+            {
+                "flies": {"n": 2},
+                "controller": {"type": "turning"},
+                "steering": {"type": "scripted", "commands": [[1.0, 1.0]]},
+            }
+        )
+
+
+def test_scripted_command_must_be_within_the_drive_range() -> None:
+    with pytest.raises(ValidationError, match=r"steering\.commands\[0\]\.left"):
+        Config.model_validate(
+            {
+                "flies": {"n": 1},
+                "controller": {"type": "turning"},
+                "steering": {"type": "scripted", "commands": [[2.0, 1.0]]},
+            }
+        )
+
+
+def test_scripted_commands_are_rejected_for_other_types() -> None:
+    with pytest.raises(ValidationError, match="only used when steering.type='scripted'"):
+        Config.model_validate({"steering": {"type": "none", "commands": [[1.0, 1.0]]}})
+
+
 def test_fingerprint_changes_with_meaningful_fields() -> None:
     a = Config()
     b = Config.model_validate({"flies": {"n": 4}})
@@ -70,7 +115,7 @@ def test_yaml_top_level_must_be_mapping(tmp_path: Path) -> None:
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["default.yaml", "m0_n4.yaml", "m2_n4.yaml"])
+@pytest.mark.parametrize("name", ["default.yaml", "m0_n4.yaml", "m1_turning_n2.yaml", "m2_n4.yaml"])
 def test_shipped_configs_load(name: str) -> None:
     cfg = load_config(REPO_ROOT / "configs" / name)
     assert cfg.run.name

@@ -19,7 +19,7 @@ core             core/                            契约、配置、循环、组
 - `controllers`、`steering`、`metrics`、`records`、`viewers` 同样不 import 上述库。
 - 只有 `adapters/` 可以 import FlyGym/MuJoCo。Viewer 需要的底层句柄由 adapter 创建，再以不透明 `SceneHandle` 传给 `Viewer.open()`。
 - 跨层只通过 `multifly/core/contracts.py` 的 dataclass / Protocol 通信。
-- `core/build.py` 是组装根：允许 import `adapters`（函数内延迟 import）、`controllers`、`viewers`；其它 `core/*` 不允许 import `adapters`。
+- `core/build.py` 是组装根：允许 import `adapters`（函数内延迟 import）、`controllers`、`steering`、`viewers`；其它 `core/*` 不允许 import `adapters`。
 
 `tests/test_import_boundaries.py` 用 AST 强制执行这些规则；违反时 CI 直接红。
 
@@ -31,7 +31,7 @@ multifly/
     contracts.py      FlyObservation / FlyAction / Observation / Snapshot / Protocol
     config.py         pydantic v2 严格配置；YAML 读写与指纹
     registry.py       组件注册表（按字符串名挑实现）
-    loop.py           固定步长循环：controller.act -> env.step -> viewer.update
+    loop.py           固定步长循环：steering.command -> controller.act -> env.step -> viewer.update
     build.py          组装根：配置 -> 具体 adapter/controller/viewer
   adapters/
     flygym_env.py     FlyGym Simulation 包装；多蝇、气味场、快照
@@ -42,7 +42,8 @@ multifly/
     turning.py        M1：从 HybridTurningNMF 抽取的转向控制器
     cpg.py            M1：CPGNetwork 的本地副本
   steering/
-    odor_taxis.py     M1：Eq. 3–6 -> 左右 DN
+    scripted.py       M1：固定的左右 DN，用于 demo 与集成测试
+    odor_taxis.py     M2：Eq. 3–6 -> 左右 DN
   metrics/
     basic.py          成功率、到源时间、路径长度
   records/
@@ -78,7 +79,7 @@ load_config(path)
 
 顺序固定为「先物理、后 viewer」。viewer 永远不写 `qpos/qvel`。
 
-> M0 的 `Loop` 只实现 1、3、4 和 viewer 更新（每 `viewer.sync_every` 步一次）；`decision_interval`、recorder、metrics 在 M1/M2 接入。多蝇时每个 controller 独立一份，不共享可变相位。
+> M1 的 `Loop` 已实现 1–5：`decision_interval` 降频、每蝇派生 seed、viewer 同步；recorder、metrics 在 M2/M3 接入。多蝇时每个 controller / steering policy 独立一份，不共享可变状态。
 
 ## 4. 扩展点
 
@@ -95,7 +96,8 @@ load_config(path)
 
 ## 5. 确定性
 
-- 一个 master seed；用 `np.random.SeedSequence(master).spawn(n)` 给每蝇/每模块派生，禁止全局 `np.random`。
+- 一个 master seed；用 `np.random.SeedSequence(master).spawn(2n)` 给每蝇/每模块派生，禁止全局 `np.random`。
+- 前 n 个序列按 `fly_names` 顺序给 controller，后 n 个给 steering policy；controller 的 seed 不因是否启用 steering 而变。
 - 派生出的 seed 写进 `env.json` / 日志，失败可复现。
 - 固定 `timestep=1e-4 s`；改步长必须先过足部接触回归并写 ADR。
 - 跨机器不保证逐位一致；用统计指标比较，不用单条轨迹。
