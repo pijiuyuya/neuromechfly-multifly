@@ -31,17 +31,17 @@ controller:
   decision_interval: 0.05  # 必须是 1e-4 s 的整数倍
 
 steering:
-  type: scripted           # none | scripted | odor_taxis（M2）
+  type: scripted           # none | scripted | odor_taxis
   commands: [[1.2, 0.4], [0.4, 1.2]]  # 按蝇序号，仅 scripted
   attractive_gain: -500    # 仅 odor_taxis
-  aversive_gain: 80        # 仅 odor_taxis
+  aversive_gain: 80        # 仅 odor_taxis；M2 无厌恶通道，必须保持默认
 
 viewer:
   enabled: true
   mode: live             # live | replay | off
   sync_every: 5
   follow_fly: -1         # -1 自由相机；0..n-1 跟随
-  overlay: []            # M2: [odor, dn]
+  overlay: []            # [odor] 已实现；dn 需要转向指令记录，尚未实现
 
 logging:
   interval: 0.05         # flies.jsonl 采样间隔，s
@@ -56,7 +56,9 @@ logging:
 - `decision_interval` 必须是 `1e-4 s` 的整数倍（0.05 s = 500 步）；`ControllerSection.decision_steps` 给出整步数。
 - `steering.type` 不是 `none` 时 `controller.type` 必须是 `turning`；`straight` 会忽略转向指令，配置直接报错。
 - `steering.commands` 只能在 `type: scripted` 时出现，条数必须等于 `flies.n`，每项 `[左, 右]` 都在 `[-0.5, 1.5]` 内。
-- `steering.type: odor_taxis` 在 M2 之前启动时显式报未实现，不会静默忽略。
+- `steering.type: odor_taxis` 要求 `controller.type: turning`；`aversive_gain` 必须保持默认 `80`，非默认值会在 build 时显式报未实现（M2 只有吸引通道）。
+- `world.peak_intensity` 每行宽度目前必须是 1；多通道气味（例如吸引 + 厌恶）会在 adapter 构造时显式报未实现。
+- `viewer.overlay: [odor]` 已实现（橙色球标出气味源）；`[dn]` 需要转向指令记录，目前会在 build 时显式报未实现。
 - `viewer.follow_fly` 必须小于 `flies.n`。
 - `Config.fingerprint()` 是规范化 JSON 的 SHA256，用于 run manifest。
 

@@ -32,8 +32,11 @@ class FlyObservation:
 
 - `name` 必须非空，且在同一个 `Observation` 内唯一。
 - `odor` 的顺序**不能改**。四个传感器固定为
-  `[LMaxillaryPalp, RMaxillaryPalp, LAntenna, RAntenna]`（FlyGym 2.1.0 不再提供嗅觉 API，由 adapter 按 ADR-0003 自实现）；左右聚合时用
-  `I_left = (9*odor[0] + odor[2])/10`，`I_right = (9*odor[1] + odor[3])/10`。
+  `[LMaxillaryPalp, RMaxillaryPalp, LAntenna, RAntenna]`（FlyGym 2.1.0 不再提供嗅觉 API，由 adapter 按 ADR-0003 自实现）。
+  M2 的吸引通道沿用官方 `(1, 9)` 权重（触角占九成）聚合：
+  `I_left = (odor[0] + 9*odor[2])/10`，`I_right = (odor[1] + 9*odor[3])/10`。
+- M2 每个传感器只有一个标量，因此 `OdorTaxisPolicy` 只实现官方例子的吸引分支。
+  厌恶分支需要每传感器两个通道（吸引/厌恶），属于契约变更：ADR + 升 `CONTRACT_VERSION`。
 - `contact` 的顺序固定为 6 腿 × (`Tibia`, `Tarsus1`–`Tarsus5`)，共 36 项；
   2.1.0 adapter 用 `get_bodysegment_contact_forces` 填充。关闭接触传感时传
   `None`，不要传空数组。

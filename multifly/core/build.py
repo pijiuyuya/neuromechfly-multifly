@@ -68,9 +68,19 @@ def _build_steering(cfg: Config, fly_names: tuple[str, ...]) -> dict[str, Steeri
             name: ScriptedSteeringPolicy(left, right)
             for name, (left, right) in zip(fly_names, cfg.steering.commands, strict=True)
         }
-    raise NotImplementedError(
-        f"steering.type={cfg.steering.type!r} lands in M2; use 'none' or 'scripted'."
-    )
+    if cfg.steering.type == "odor_taxis":
+        if cfg.steering.aversive_gain != 80.0:
+            raise NotImplementedError(
+                "steering.aversive_gain is reserved for multi-dimensional odor; "
+                "M2 carries one attractive channel, so leave it at the default 80.0"
+            )
+        from multifly.steering.odor_taxis import OdorTaxisPolicy
+
+        return {
+            name: OdorTaxisPolicy(attractive_gain=cfg.steering.attractive_gain)
+            for name in fly_names
+        }
+    raise NotImplementedError(f"steering.type={cfg.steering.type!r} is not implemented")
 
 
 def _build_viewer(cfg: Config, env: Environment) -> tuple[Viewer, object | None]:
@@ -78,12 +88,14 @@ def _build_viewer(cfg: Config, env: Environment) -> tuple[Viewer, object | None]
         return HeadlessViewer(), None
     if cfg.viewer.mode == "replay":
         raise NotImplementedError("viewer.mode='replay' lands with states.npz recording")
-    if cfg.viewer.overlay or cfg.viewer.follow_fly >= 0:
+    if "dn" in cfg.viewer.overlay:
         raise NotImplementedError(
-            "viewer.overlay and viewer.follow_fly are not implemented in M0; "
-            "set overlay: [] and follow_fly: -1."
+            "viewer.overlay='dn' needs recorded steering commands; use ['odor'] or []"
         )
+    if cfg.viewer.follow_fly >= 0:
+        raise NotImplementedError("viewer.follow_fly is not implemented; set follow_fly: -1")
 
     from multifly.adapters.flygym_viewer import FlyGymScene
 
-    return LiveViewer(), FlyGymScene(env)  # type: ignore[arg-type]
+    odor_sources = cfg.world.odor_sources if "odor" in cfg.viewer.overlay else ()
+    return LiveViewer(), FlyGymScene(env, odor_sources=odor_sources)  # type: ignore[arg-type]

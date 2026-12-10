@@ -46,7 +46,7 @@ multifly/
     cpg.py            M1：CPGNetwork 的本地副本
   steering/
     scripted.py       M1：固定的左右 DN，用于 demo 与集成测试
-    odor_taxis.py     M2：Eq. 3–6 -> 左右 DN
+    odor_taxis.py     M2：Eq. 3–6（吸引分支）-> 左右 DN
   metrics/
     basic.py          成功率、到源时间、路径长度
   records/
@@ -82,7 +82,7 @@ load_config(path)
 
 顺序固定为「先物理、后 viewer」。viewer 永远不写 `qpos/qvel`。
 
-> M1 的 `Loop` 已实现 1–5：`decision_interval` 降频、每蝇派生 seed、viewer 同步；recorder、metrics 在 M2/M3 接入。多蝇时每个 controller / steering policy 独立一份，不共享可变状态。
+> `Loop` 已实现 1–5：`decision_interval` 降频、每蝇派生 seed、viewer 同步；recorder、metrics 在后续里程碑接入。多蝇时每个 controller / steering policy 独立一份，不共享可变状态。
 
 ## 4. 扩展点
 
@@ -110,6 +110,7 @@ load_config(path)
 - `mujoco.viewer.launch_passive` 必须在主线程创建和 `sync()`。
 - 物理步进与 viewer 更新串行；不可以在 viewer 回调里改物理。
 - Live 模式是**慢放**，不是 1×；1× 演示用 `ReplayViewer` 读 `states.npz`。
+- `viewer.overlay: [odor]` 在 adapter 的 `FlyGymScene` 里把气味源画进 `Handle.user_scn`；这是纯展示层几何，不写 `mj_data`，不改变物理。
 - 无显示器/CI 用 `HeadlessViewer`，不 import `mujoco.viewer`。
 
 ## 7. 错误处理

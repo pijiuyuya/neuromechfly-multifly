@@ -112,8 +112,8 @@ array.
 - [x] Docs update: `docs/contracts.md`
 - [x] Tests: `SteeringCommand` validation, command caching, seed derivation,
   protocol satisfaction
-- [ ] M1 implementation PR uses the command in `TurningController`
-- [ ] M2 `odor_taxis` policy returns `SteeringCommand`
+- [x] M1 implementation PR uses the command in `TurningController`
+- [x] M2 `odor_taxis` policy returns `SteeringCommand`
 
 ## Notes
 
