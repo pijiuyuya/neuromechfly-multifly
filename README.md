@@ -6,14 +6,17 @@
 
 ## 当前状态
 
-**M0 进行中**。已经落地：
+**M0 已可运行**。已经落地：
 
 - 严格的配置 schema（pydantic v2）与 YAML 加载
 - `multifly/core/contracts.py`：`FlyObservation` / `FlyAction` / `Observation` / `Snapshot` 与全部 Protocol
-- 依赖方向测试（core/域层不得 import FlyGym/MuJoCo）
-- CI：`ruff` + 纯 Python 测试
+- FlyGym 多蝇 adapter：同一 `Simulation` 里 2–4 只蝇、同一 `OdorArena`、每蝇独立嗅觉读数
+- 预编程三角步态直走控制器（`controller.type: straight`）
+- 实时 passive viewer 与 headless viewer；关闭窗口会正常结束循环
+- 固定步长 `Loop` + 组装根 `core/build.py`
+- demo CLI、依赖方向测试、CI（`ruff` + 纯 Python 测试）
 
-还没落地：FlyGym 多蝇 adapter、直走控制器、实时 viewer、demo CLI。见 `docs/architecture.md` 的模块地图。
+M0 范围外：蝇间碰撞（`world.inter_fly_collision=false` 时天然无碰撞，置 `true` 会显式报未实现）、气味转向（M2）、录像/回放（`states.npz`）。
 
 ## 仓库结构
 
@@ -21,7 +24,7 @@
 |---|---|
 | `multifly/core/` | 契约、配置、注册表、循环、组装根 |
 | `multifly/adapters/` | 唯一允许 import FlyGym/MuJoCo 的层 |
-| `configs/` | `default.yaml`（2 蝇）、`m2_n4.yaml`（4 蝇） |
+| `configs/` | `default.yaml`（2 蝇直走）、`m0_n4.yaml`（4 蝇直走）、`m2_n4.yaml`（M2 气味趋化） |
 | `docs/architecture.md` | 分层、依赖方向、扩展点 |
 | `docs/contracts.md` | 接口契约与单位/形状 |
 | `docs/data_format.md` | 配置、运行目录、JSONL/NPZ 格式 |
@@ -48,6 +51,21 @@ conda activate neuromechfly-v2
 ./scripts/dev.ps1 -Python C:\Users\Lenovo\.conda\envs\neuromechfly-v2\python.exe
 ./scripts/dev.ps1 -CI -Python C:\Users\Lenovo\.conda\envs\neuromechfly-v2\python.exe
 ```
+
+## 快速试跑
+
+```powershell
+# headless：2 只蝇，0.01 s 仿真时间，确认环境能跑
+python -m multifly.cli.demo --duration 0.01 --viewer off
+
+# 实时查看：0.5 s 仿真时间，约 30–60 s 墙钟；关窗口即停
+python -m multifly.cli.demo --duration 0.5 --viewer live
+
+# 4 只蝇直走
+python -m multifly.cli.demo --config configs/m0_n4.yaml --duration 0.5 --viewer live
+```
+
+`--seed` 可覆盖配置里的 seed。物理步长固定 `1e-4 s`，所以 live 模式是慢放：1 s 仿真时间 = 10,000 个物理步。`m2_n4.yaml` 的 `controller.type` 是 `odor_taxis`、viewer 带 odor overlay，M2 之前会明确报未实现；4 蝇直走用 `m0_n4.yaml`。
 
 ## 协作
 

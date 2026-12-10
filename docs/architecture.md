@@ -19,7 +19,7 @@ core             core/                            契约、配置、循环、组
 - `controllers`、`steering`、`metrics`、`records`、`viewers` 同样不 import 上述库。
 - 只有 `adapters/` 可以 import FlyGym/MuJoCo。Viewer 需要的底层句柄由 adapter 创建，再以不透明 `SceneHandle` 传给 `Viewer.open()`。
 - 跨层只通过 `multifly/core/contracts.py` 的 dataclass / Protocol 通信。
-- `core/build.py` 是组装根，允许 import `adapters`；其它 `core/*` 不允许。
+- `core/build.py` 是组装根：允许 import `adapters`（函数内延迟 import）、`controllers`、`viewers`；其它 `core/*` 不允许 import `adapters`。
 
 `tests/test_import_boundaries.py` 用 AST 强制执行这些规则；违反时 CI 直接红。
 
@@ -31,10 +31,12 @@ multifly/
     contracts.py      FlyObservation / FlyAction / Observation / Snapshot / Protocol
     config.py         pydantic v2 严格配置；YAML 读写与指纹
     registry.py       组件注册表（按字符串名挑实现）
-    loop.py           固定步长循环：env.step -> controller.act -> record
+    loop.py           固定步长循环：controller.act -> env.step -> viewer.update
     build.py          组装根：配置 -> 具体 adapter/controller/viewer
   adapters/
     flygym_env.py     FlyGym Simulation 包装；多蝇、气味场、快照
+    gait.py           从 PreprogrammedSteps 采样出后端无关的 GaitCycle
+    flygym_viewer.py  passive viewer 句柄（唯一接触 mujoco.viewer 的地方）
   controllers/
     straight_walk.py  M0：预编程步态直走
     turning.py        M1：从 HybridTurningNMF 抽取的转向控制器
@@ -75,6 +77,8 @@ load_config(path)
 5. 按 `logging.interval` 记录 `Snapshot`；viewer 按 `sync_every` 更新。
 
 顺序固定为「先物理、后 viewer」。viewer 永远不写 `qpos/qvel`。
+
+> M0 的 `Loop` 只实现 1、3、4 和 viewer 更新（每 `viewer.sync_every` 步一次）；`decision_interval`、recorder、metrics 在 M1/M2 接入。多蝇时每个 controller 独立一份，不共享可变相位。
 
 ## 4. 扩展点
 

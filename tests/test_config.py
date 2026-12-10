@@ -70,7 +70,7 @@ def test_yaml_top_level_must_be_mapping(tmp_path: Path) -> None:
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["default.yaml", "m2_n4.yaml"])
+@pytest.mark.parametrize("name", ["default.yaml", "m0_n4.yaml", "m2_n4.yaml"])
 def test_shipped_configs_load(name: str) -> None:
     cfg = load_config(REPO_ROOT / "configs" / name)
     assert cfg.run.name
