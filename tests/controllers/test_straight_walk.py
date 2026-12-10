@@ -3,8 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from multifly.controllers.straight_walk import GaitCycle, StraightWalkController
+from multifly.controllers.straight_walk import StraightWalkController
 from multifly.core.contracts import FlyObservation, SteeringCommand
+from multifly.core.gait import GaitCycle
 
 
 def make_gait(samples: int = 4, frequency_hz: float = 1.0) -> GaitCycle:

@@ -3,9 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from multifly.controllers.straight_walk import GaitCycle
 from multifly.controllers.turning import TurningController
 from multifly.core.contracts import FlyObservation, SteeringCommand
+from multifly.core.gait import GaitCycle
 
 LEGS = ("LF", "LM", "LH", "RF", "RM", "RH")
 

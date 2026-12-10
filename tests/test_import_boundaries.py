@@ -2,8 +2,10 @@
 
 The adapter layer is the only place allowed to import FlyGym / MuJoCo /
 rendering libraries. Core, controllers, steering, metrics, records, and
-viewers must stay backend-agnostic. The composition root (core/build.py) is
-the one file in ``core`` allowed to reach into adapters.
+viewers must stay backend-agnostic. Dependencies point downward: adapters
+may import ``core`` (and themselves) but never ``controllers`` / ``steering``
+/ ``viewers``; the composition root (core/build.py) is the one file in
+``core`` allowed to reach into adapters.
 """
 
 from __future__ import annotations
@@ -98,6 +100,20 @@ def test_non_core_layers_do_not_import_adapters(directory: str) -> None:
             assert module != "multifly.adapters" and not module.startswith("multifly.adapters."), (
                 f"{path.relative_to(PACKAGE_ROOT)} imports {module}"
             )
+
+
+def test_adapters_only_import_core_or_adapters() -> None:
+    # Dependencies point downward: an adapter must not import a controller,
+    # steering policy, viewer or CLI module. GaitCycle lives in core/gait.py
+    # so adapters/gait.py does not have to import controllers/straight_walk.
+    allowed = ("multifly.core", "multifly.adapters")
+    for path in _python_files("adapters"):
+        for module in _imports(path):
+            if module.startswith("multifly."):
+                assert module.startswith(allowed), (
+                    f"{path.relative_to(PACKAGE_ROOT)} imports {module}; "
+                    "adapters may only depend on core and other adapters"
+                )
 
 
 def test_adapters_may_import_backend_libraries() -> None:
