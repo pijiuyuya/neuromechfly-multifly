@@ -82,9 +82,9 @@ def _free_body():
 
 
 def test_apply_state_writes_qpos_qvel_and_forward_kinematics() -> None:
+    _, model, data = _free_body()
     from multifly.adapters.flygym_viewer import apply_state
 
-    _, model, data = _free_body()
     qpos = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0])
     qvel = np.arange(6, dtype=np.float64)
 
@@ -96,9 +96,9 @@ def test_apply_state_writes_qpos_qvel_and_forward_kinematics() -> None:
 
 
 def test_apply_state_rejects_bad_shapes_and_values() -> None:
+    _, model, data = _free_body()
     from multifly.adapters.flygym_viewer import apply_state
 
-    _, model, data = _free_body()
     good_qpos = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0])
     good_qvel = np.zeros(6)
 
