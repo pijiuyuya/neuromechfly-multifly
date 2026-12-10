@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from multifly.core.contracts import MAX_DN_DRIVE, MIN_DN_DRIVE
 
 #: Physical timestep used by the frozen FlyGym model. Changing it is an ADR.
 SIM_TIMESTEP = 1e-4
@@ -61,9 +64,7 @@ class FliesSection(_Section):
 
 
 class ControllerSection(_Section):
-    type: Literal["straight", "odor_taxis"] = "straight"
-    attractive_gain: float = -500.0
-    aversive_gain: float = 80.0
+    type: Literal["straight", "turning"] = "straight"
     decision_interval: float = Field(default=0.05, gt=0)
 
     @model_validator(mode="after")
@@ -75,6 +76,38 @@ class ControllerSection(_Section):
             )
         if round(steps) < 1:
             raise ValueError("controller.decision_interval is shorter than one physics step")
+        return self
+
+    @property
+    def decision_steps(self) -> int:
+        """``decision_interval`` in fixed physics steps."""
+
+        return int(round(self.decision_interval / SIM_TIMESTEP))
+
+
+class SteeringSection(_Section):
+    """Where each fly wants to go, and how often that is decided.
+
+    ``commands`` is ordered by fly index and only used by ``scripted``;
+    ``attractive_gain`` / ``aversive_gain`` are only used by ``odor_taxis``.
+    """
+
+    type: Literal["none", "scripted", "odor_taxis"] = "none"
+    commands: list[tuple[float, float]] = Field(default_factory=list)
+    attractive_gain: float = -500.0
+    aversive_gain: float = 80.0
+
+    @model_validator(mode="after")
+    def _check_commands(self) -> SteeringSection:
+        if self.type != "scripted" and self.commands:
+            raise ValueError("steering.commands is only used when steering.type='scripted'")
+        for fly_index, (left, right) in enumerate(self.commands):
+            for name, value in (("left", left), ("right", right)):
+                if not math.isfinite(value) or not MIN_DN_DRIVE <= value <= MAX_DN_DRIVE:
+                    raise ValueError(
+                        f"steering.commands[{fly_index}].{name} must be in "
+                        f"[{MIN_DN_DRIVE}, {MAX_DN_DRIVE}], got {value}"
+                    )
         return self
 
 
@@ -97,6 +130,7 @@ class Config(_Section):
     world: WorldSection = Field(default_factory=WorldSection)
     flies: FliesSection = Field(default_factory=FliesSection)
     controller: ControllerSection = Field(default_factory=ControllerSection)
+    steering: SteeringSection = Field(default_factory=SteeringSection)
     viewer: ViewerSection = Field(default_factory=ViewerSection)
     logging: LoggingSection = Field(default_factory=LoggingSection)
 
@@ -105,6 +139,16 @@ class Config(_Section):
         if self.viewer.follow_fly >= self.flies.n:
             raise ValueError(
                 f"viewer.follow_fly={self.viewer.follow_fly} but only {self.flies.n} flies exist"
+            )
+        if self.steering.type != "none" and self.controller.type != "turning":
+            raise ValueError(
+                f"steering.type={self.steering.type!r} requires controller.type='turning'; "
+                "the straight controller ignores steering commands"
+            )
+        if self.steering.type == "scripted" and len(self.steering.commands) != self.flies.n:
+            raise ValueError(
+                f"steering.commands has {len(self.steering.commands)} entries "
+                f"but flies.n={self.flies.n}"
             )
         return self
 
@@ -146,6 +190,7 @@ __all__ = [
     "FliesSection",
     "LoggingSection",
     "RunSection",
+    "SteeringSection",
     "ViewerSection",
     "WorldSection",
     "load_config",

@@ -27,10 +27,14 @@ flies:
   enable_adhesion: true
 
 controller:
-  type: straight         # straight | odor_taxis
-  attractive_gain: -500
-  aversive_gain: 80
+  type: turning            # straight | turning
   decision_interval: 0.05  # 必须是 1e-4 s 的整数倍
+
+steering:
+  type: scripted           # none | scripted | odor_taxis（M2）
+  commands: [[1.2, 0.4], [0.4, 1.2]]  # 按蝇序号，仅 scripted
+  attractive_gain: -500    # 仅 odor_taxis
+  aversive_gain: 80        # 仅 odor_taxis
 
 viewer:
   enabled: true
@@ -49,7 +53,10 @@ logging:
 
 - pydantic `extra="forbid"`：拼错字段名直接报错。
 - `odor_sources` 与 `peak_intensity` 行数必须相等；每行 `peak_intensity` 宽度一致。
-- `decision_interval` 必须是 `1e-4 s` 的整数倍（0.05 s = 500 步）。
+- `decision_interval` 必须是 `1e-4 s` 的整数倍（0.05 s = 500 步）；`ControllerSection.decision_steps` 给出整步数。
+- `steering.type` 不是 `none` 时 `controller.type` 必须是 `turning`；`straight` 会忽略转向指令，配置直接报错。
+- `steering.commands` 只能在 `type: scripted` 时出现，条数必须等于 `flies.n`，每项 `[左, 右]` 都在 `[-0.5, 1.5]` 内。
+- `steering.type: odor_taxis` 在 M2 之前启动时显式报未实现，不会静默忽略。
 - `viewer.follow_fly` 必须小于 `flies.n`。
 - `Config.fingerprint()` 是规范化 JSON 的 SHA256，用于 run manifest。
 
@@ -114,7 +121,7 @@ runs/20261210_1430_m0_demo/
 | `vel` | mm/s, [3] | 胸部速度 |
 | `heading` | rad, float | 偏航角（从四元数解算；M0 可先写 `null`） |
 | `odor` | [4] | 顺序同契约 |
-| `dn` | [2] | 左右下降信号；`straight` 时写 `[1.0, 1.0]` |
+| `dn` | [2] | 左右下降信号；`straight` 或未启用 steering 时写 `[1.0, 1.0]` |
 | `dist` | mm, float | 到最近气味源的水平距离 |
 
 追加写、每行 flush；长跑中断也能保留已有数据。

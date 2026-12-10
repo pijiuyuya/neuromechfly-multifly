@@ -18,9 +18,10 @@ flies:
 
 controller:
   type: straight
-  attractive_gain: -500
-  aversive_gain: 80
   decision_interval: 0.05
+
+steering:
+  type: none
 
 viewer:
   enabled: true

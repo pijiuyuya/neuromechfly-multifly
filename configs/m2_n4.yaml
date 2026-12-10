@@ -17,10 +17,13 @@ flies:
   enable_adhesion: true
 
 controller:
+  type: turning
+  decision_interval: 0.05
+
+steering:
   type: odor_taxis
   attractive_gain: -500
   aversive_gain: 80
-  decision_interval: 0.05
 
 viewer:
   enabled: true
