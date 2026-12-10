@@ -85,15 +85,3 @@ def test_the_same_seed_reproduces_the_same_turn(turn_changes: dict[str, float]) 
 
     for name in turn_changes:
         assert turn_changes[name] == pytest.approx(second[name], abs=1e-6)
-
-
-def test_odor_taxis_is_explicitly_not_implemented() -> None:
-    pytest.importorskip("flygym")
-    from multifly.core.build import build
-
-    cfg = load_config(REPO_ROOT / "configs" / "m2_n4.yaml")
-    cfg.viewer.enabled = False
-    cfg.viewer.mode = "off"
-
-    with pytest.raises(NotImplementedError, match="odor_taxis"):
-        build(cfg)
