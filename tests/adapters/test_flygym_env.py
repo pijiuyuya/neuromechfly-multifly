@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
-from scipy.spatial.transform import Rotation
 
 from multifly.core.config import SIM_TIMESTEP, Config
 
@@ -82,6 +81,7 @@ def test_multi_fly_reset_step_and_snapshot(n_flies: int) -> None:
 
 def test_odor_matches_independent_inverse_square_model() -> None:
     pytest.importorskip("flygym")
+    from scipy.spatial.transform import Rotation
 
     source = np.array([15.0, 5.0, 3.0])
     peak = 2.5

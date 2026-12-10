@@ -4,13 +4,19 @@ from importlib.resources import files
 
 import numpy as np
 import pytest
-from scipy.interpolate import CubicSpline
-
-from multifly.adapters.gait import load_gait_cycle
 
 pytestmark = [pytest.mark.slow, pytest.mark.sim]
 
 _LEGS = ("lf", "lm", "lh", "rf", "rm", "rh")
+
+
+def _gait(**kwargs):
+    # Imported lazily so the pure-Python CI job can collect this module
+    # without the `sim` extras (scipy/FlyGym).
+    pytest.importorskip("scipy")
+    from multifly.adapters.gait import load_gait_cycle
+
+    return load_gait_cycle(**kwargs)
 
 
 def _asset():
@@ -24,7 +30,7 @@ def _asset():
 
 
 def test_metadata_shapes_and_leg_order() -> None:
-    gait = load_gait_cycle(samples=720)
+    gait = _gait(samples=720)
 
     assert gait.legs == _LEGS
     assert gait.phases.shape == (720,)
@@ -37,7 +43,10 @@ def test_metadata_shapes_and_leg_order() -> None:
 
 
 def test_sampled_points_match_a_periodic_spline_of_the_asset() -> None:
-    gait = load_gait_cycle(samples=720)
+    pytest.importorskip("scipy")
+    from scipy.interpolate import CubicSpline
+
+    gait = _gait(samples=720)
     phase_grid, angles, _ = _asset()
 
     for leg_idx in range(6):
@@ -53,7 +62,7 @@ def test_sampled_points_match_a_periodic_spline_of_the_asset() -> None:
 
 
 def test_swing_windows_and_tripod_offsets() -> None:
-    gait = load_gait_cycle(samples=64)
+    gait = _gait(samples=64)
     _, _, swing_fraction = _asset()
 
     np.testing.assert_allclose(gait.swing_start, 0.0)
@@ -65,12 +74,12 @@ def test_swing_windows_and_tripod_offsets() -> None:
 
 def test_rejects_too_few_samples() -> None:
     with pytest.raises(ValueError, match="at least 2"):
-        load_gait_cycle(samples=1)
+        _gait(samples=1)
 
 
 def test_different_sample_counts_agree_at_shared_phases() -> None:
-    coarse = load_gait_cycle(samples=45)
-    fine = load_gait_cycle(samples=720)
+    coarse = _gait(samples=45)
+    fine = _gait(samples=720)
 
     # phases[k] = 2*pi*k/n, so coarse phase k equals fine phase 16*k.
     for k in (0, 10, 22, 44):
