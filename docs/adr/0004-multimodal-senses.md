@@ -1,6 +1,6 @@
 # ADR-0004: A multi-modal `senses` container for `FlyObservation`
 
-- Status: proposed (waiting for maintainer approval in issue #14)
+- Status: accepted (approved by the maintainer in issue #14, 2026-12-11)
 - Date: 2026-12-11
 - Deciders: project maintainers
 - Related: issue #14, `multifly/core/contracts.py`,
