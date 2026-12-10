@@ -57,7 +57,7 @@ def _run_odor_demo() -> dict[str, FlyRun]:
         initial = {
             fly.name: (
                 float(np.linalg.norm(fly.pos[:2] - source[:2])),
-                float(np.sum(fly.odor)),
+                float(np.sum(fly.senses["odor"])),
             )
             for fly in initial_obs.flies
         }
@@ -82,7 +82,7 @@ def _run_odor_demo() -> dict[str, FlyRun]:
                 initial_distance=distance,
                 final_distance=float(np.linalg.norm(fly.pos[:2] - source[:2])),
                 initial_odor=odor,
-                final_odor=float(np.sum(fly.odor)),
+                final_odor=float(np.sum(fly.senses["odor"])),
                 pos=np.array(fly.pos, copy=True),
                 command=stack.steering[fly.name].command(fly),
             )

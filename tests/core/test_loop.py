@@ -23,7 +23,7 @@ def make_observation(t: float, names: tuple[str, ...] = ("fly0",)) -> Observatio
                 name=name,
                 pos=np.zeros(3),
                 quat=np.array([1.0, 0.0, 0.0, 0.0]),
-                odor=np.zeros(4),
+                senses={"odor": np.zeros(4)},
             )
             for name in names
         ),

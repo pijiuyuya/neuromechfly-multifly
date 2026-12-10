@@ -65,7 +65,7 @@ class OdorTaxisPolicy:
     def command(self, obs: FlyObservation) -> SteeringCommand:
         """Return the drive for one fly at one decision instant."""
 
-        odor = obs.odor
+        odor = obs.senses["odor"]
         left = (_PALP_WEIGHT * odor[0] + _ANTENNA_WEIGHT * odor[2]) / _WEIGHT_SUM
         right = (_PALP_WEIGHT * odor[1] + _ANTENNA_WEIGHT * odor[3]) / _WEIGHT_SUM
 

@@ -16,11 +16,12 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import MappingProxyType
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-CONTRACT_VERSION = "0.2.0"
+CONTRACT_VERSION = "0.3.0"
 
 #: Nominal range of one descending-nerve drive. It matches FlyGym's
 #: ``HybridTurningNMF.action_space`` (``Box(-0.5, 1.5, shape=(2,))``).
@@ -52,6 +53,160 @@ def _frozen_int_array(value: Any, shape: tuple[int, ...], name: str) -> np.ndarr
 
 
 @dataclass(frozen=True)
+class SenseSpec:
+    """Static metadata for one reading in :attr:`FlyObservation.senses`.
+
+    :data:`SENSE_SPECS` is the single source of truth for shape, dtype, unit,
+    coordinate frame, and axis order of every sense.
+    """
+
+    key: str
+    shape: tuple[int | None, ...]
+    dtype: np.dtype
+    unit: str
+    frame: str
+    axis_labels: tuple[tuple[str, ...] | None, ...]
+    sample_period_s: float | None = None
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.key, str) or not self.key:
+            raise ValueError("SenseSpec.key must be a non-empty string")
+
+        shape: list[int | None] = []
+        for size in self.shape:
+            if size is None:
+                shape.append(None)
+                continue
+            if isinstance(size, bool) or not isinstance(size, (int, np.integer)) or size <= 0:
+                raise ValueError(
+                    f"SenseSpec {self.key!r} shape entries must be positive "
+                    f"integers or None, got {size!r}"
+                )
+            shape.append(int(size))
+        if not shape:
+            raise ValueError(f"SenseSpec {self.key!r} must declare at least one axis")
+
+        dtype = np.dtype(self.dtype)
+        if dtype.kind not in "fiu":
+            raise ValueError(f"SenseSpec {self.key!r} must use a numeric dtype, got {dtype}")
+        if not isinstance(self.unit, str) or not self.unit:
+            raise ValueError(f"SenseSpec {self.key!r} must declare a unit")
+        if not isinstance(self.frame, str) or not self.frame:
+            raise ValueError(f"SenseSpec {self.key!r} must declare a frame")
+
+        if len(self.axis_labels) != len(shape):
+            raise ValueError(
+                f"SenseSpec {self.key!r} has {len(shape)} axes but "
+                f"{len(self.axis_labels)} axis-label entries"
+            )
+        labels: list[tuple[str, ...] | None] = []
+        for axis, (size, axis_labels) in enumerate(zip(shape, self.axis_labels, strict=True)):
+            if axis_labels is None:
+                labels.append(None)
+                continue
+            normalized = tuple(axis_labels)
+            if any(not isinstance(label, str) for label in normalized):
+                raise ValueError(f"SenseSpec {self.key!r} axis {axis} labels must be strings")
+            if size is not None and len(normalized) != size:
+                raise ValueError(
+                    f"SenseSpec {self.key!r} axis {axis} has length {size} but "
+                    f"{len(normalized)} labels"
+                )
+            labels.append(normalized)
+
+        if self.sample_period_s is not None:
+            period = float(self.sample_period_s)
+            if not math.isfinite(period) or period <= 0.0:
+                raise ValueError(
+                    f"SenseSpec {self.key!r} sample_period_s must be positive and finite"
+                )
+            object.__setattr__(self, "sample_period_s", period)
+        if not isinstance(self.description, str):
+            raise ValueError(f"SenseSpec {self.key!r} description must be a string")
+
+        object.__setattr__(self, "shape", tuple(shape))
+        object.__setattr__(self, "dtype", dtype)
+        object.__setattr__(self, "axis_labels", tuple(labels))
+
+
+def _build_sense_specs(specs: tuple[SenseSpec, ...]) -> Mapping[str, SenseSpec]:
+    registry: dict[str, SenseSpec] = {}
+    for spec in specs:
+        if spec.key in registry:
+            raise RuntimeError(f"duplicate sense spec: {spec.key!r}")
+        registry[spec.key] = spec
+    return MappingProxyType(registry)
+
+
+#: Every sense ``FlyObservation`` accepts. Adding a key is a minor contract
+#: bump; changing an existing key's metadata or removing it is breaking.
+SENSE_SPECS: Mapping[str, SenseSpec] = _build_sense_specs(
+    (
+        SenseSpec(
+            key="odor",
+            shape=(4,),
+            dtype=np.dtype(np.float64),
+            unit="a.u.",
+            frame="sensor",
+            axis_labels=(("LMax", "RMax", "LAntenna", "RAntenna"),),
+            description="Odor concentration at the four chemosensors, summed over sources.",
+        ),
+        SenseSpec(
+            key="contact",
+            shape=(None, 3),
+            dtype=np.dtype(np.float64),
+            unit="µN",
+            frame="world",
+            axis_labels=(None, ("x", "y", "z")),
+            description=(
+                "Ground reaction force per contact segment; the FlyGym adapter "
+                "orders 6 legs x (tibia, tarsus1-5)."
+            ),
+        ),
+    )
+)
+
+
+def _shape_matches(actual: tuple[int, ...], expected: tuple[int | None, ...]) -> bool:
+    return len(actual) == len(expected) and all(
+        size is None or size == actual_size
+        for size, actual_size in zip(expected, actual, strict=True)
+    )
+
+
+def _sense_array(value: Any, spec: SenseSpec) -> np.ndarray:
+    arr = np.asarray(value)
+    converted = arr.dtype != spec.dtype
+    if converted:
+        arr = arr.astype(spec.dtype, copy=True)
+    if not _shape_matches(arr.shape, spec.shape):
+        raise ValueError(f"senses[{spec.key!r}] must have shape {spec.shape}, got {arr.shape}")
+    if spec.dtype.kind == "f" and not np.all(np.isfinite(arr)):
+        raise ValueError(f"senses[{spec.key!r}] contains NaN or infinity")
+    if arr.flags.writeable:
+        if not converted:
+            arr = arr.copy()
+        arr.setflags(write=False)
+    return arr
+
+
+def _frozen_senses(value: Any) -> Mapping[str, np.ndarray]:
+    if not isinstance(value, Mapping):
+        raise ValueError("senses must be a mapping from sense key to array")
+    frozen: dict[str, np.ndarray] = {}
+    for key, reading in value.items():
+        if not isinstance(key, str):
+            raise ValueError(f"sense keys must be strings, got {type(key).__name__}")
+        spec = SENSE_SPECS.get(key)
+        if spec is None:
+            known = ", ".join(sorted(SENSE_SPECS))
+            raise ValueError(f"unknown sense {key!r}; known senses: {known}")
+        frozen[key] = _sense_array(reading, spec)
+    return MappingProxyType(frozen)
+
+
+@dataclass(frozen=True)
 class FlyObservation:
     """One fly's state at a single decision instant.
 
@@ -63,34 +218,34 @@ class FlyObservation:
         Thorax position in mm, shape ``(3,)``.
     quat:
         Orientation quaternion in wxyz order, shape ``(4,)``.
-    odor:
-        Four sensor readings ordered ``[LMax, RMax, LAntenna, RAntenna]``,
-        shape ``(4,)``. One value per sensor, summed over odor sources.
-    contact:
-        Contact forces for the configured placements, shape ``(n, 3)``, or
-        ``None`` when contact sensing is disabled.
+    senses:
+        Sensory readings keyed by :data:`SENSE_SPECS`. An absent key means
+        the sense is disabled. Shape, dtype, unit, frame, and axis order of
+        every value are fixed by its :class:`SenseSpec`.
     """
 
     name: str
     pos: np.ndarray
     quat: np.ndarray
-    odor: np.ndarray
-    contact: np.ndarray | None = None
+    senses: Mapping[str, np.ndarray]
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("FlyObservation.name must not be empty")
         object.__setattr__(self, "pos", _frozen_array(self.pos, (3,), "pos"))
         object.__setattr__(self, "quat", _frozen_array(self.quat, (4,), "quat"))
-        object.__setattr__(self, "odor", _frozen_array(self.odor, (4,), "odor"))
-        if self.contact is not None:
-            contact = np.array(self.contact, dtype=np.float64, copy=True)
-            if contact.ndim != 2 or contact.shape[1] != 3:
-                raise ValueError(f"contact must have shape (n, 3), got {contact.shape}")
-            if not np.all(np.isfinite(contact)):
-                raise ValueError("contact contains NaN or infinity")
-            contact.setflags(write=False)
-            object.__setattr__(self, "contact", contact)
+        object.__setattr__(self, "senses", _frozen_senses(self.senses))
+
+    def sense(self, key: str) -> np.ndarray:
+        """Return one sense, or raise ``KeyError`` naming the available keys."""
+
+        try:
+            return self.senses[key]
+        except KeyError:
+            available = ", ".join(sorted(self.senses)) or "<none>"
+            raise KeyError(
+                f"sense {key!r} is not available; available senses: {available}"
+            ) from None
 
 
 @dataclass(frozen=True)
@@ -304,6 +459,7 @@ __all__ = [
     "CONTRACT_VERSION",
     "MAX_DN_DRIVE",
     "MIN_DN_DRIVE",
+    "SENSE_SPECS",
     "Controller",
     "Environment",
     "FlyAction",
@@ -313,6 +469,7 @@ __all__ = [
     "Recorder",
     "RunMeta",
     "SceneHandle",
+    "SenseSpec",
     "Snapshot",
     "SteeringCommand",
     "SteeringPolicy",
