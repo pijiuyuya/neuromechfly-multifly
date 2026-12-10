@@ -42,8 +42,10 @@ def load_gait_cycle(
     phases = np.linspace(0.0, 2 * np.pi, samples, endpoint=False, dtype=np.float64)
 
     joint_angles = np.empty((len(legs), 7, samples), dtype=np.float64)
+    neutral_pos = np.empty((len(legs), 7), dtype=np.float64)
     for leg_idx, leg in enumerate(legs):
         joint_angles[leg_idx] = steps.get_joint_angles(leg, phases, magnitude=1.0)
+        neutral_pos[leg_idx] = np.ravel(steps.neutral_pos[leg])
 
     swing_start = np.array([steps.swing_period[leg][0] for leg in legs], dtype=np.float64)
     swing_end = np.array([steps.swing_period[leg][1] for leg in legs], dtype=np.float64)
@@ -51,6 +53,7 @@ def load_gait_cycle(
     return GaitCycle(
         legs=legs,
         phases=phases,
+        neutral_pos=neutral_pos,
         joint_angles=joint_angles,
         swing_start=swing_start,
         swing_end=swing_end,
