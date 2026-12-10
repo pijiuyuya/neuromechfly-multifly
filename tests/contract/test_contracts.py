@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+
+import numpy as np
+import pytest
+
+from multifly.core.contracts import (
+    CONTRACT_VERSION,
+    FlyAction,
+    FlyObservation,
+    Observation,
+    Snapshot,
+    check_contract_version,
+)
+
+
+def make_fly(name: str = "fly0") -> FlyObservation:
+    return FlyObservation(
+        name=name,
+        pos=np.array([1.0, 2.0, 0.3]),
+        quat=np.array([1.0, 0.0, 0.0, 0.0]),
+        odor=np.array([0.5, 0.4, 0.2, 0.1]),
+        contact=None,
+    )
+
+
+def make_obs() -> Observation:
+    return Observation(
+        t=0.0,
+        flies=(make_fly("fly0"), make_fly("fly1")),
+        odor_sources=np.array([[25.0, 0.0, 1.5]]),
+    )
+
+
+def test_contract_version_is_semver() -> None:
+    check_contract_version()
+    assert CONTRACT_VERSION.count(".") == 2
+
+
+def test_fly_observation_copies_and_freezes_arrays() -> None:
+    source = np.array([1.0, 2.0, 0.3])
+    fly = FlyObservation(
+        name="fly0",
+        pos=source,
+        quat=np.array([1.0, 0.0, 0.0, 0.0]),
+        odor=np.zeros(4),
+    )
+    source[0] = 99.0
+    assert fly.pos[0] == 1.0
+    with pytest.raises(ValueError, match="read-only"):
+        fly.pos[0] = 0.0
+
+
+def test_fly_observation_rejects_bad_shapes() -> None:
+    with pytest.raises(ValueError, match="shape"):
+        FlyObservation(
+            name="fly0",
+            pos=np.zeros(2),
+            quat=np.array([1.0, 0.0, 0.0, 0.0]),
+            odor=np.zeros(4),
+        )
+    with pytest.raises(ValueError, match="shape"):
+        FlyObservation(
+            name="fly0",
+            pos=np.zeros(3),
+            quat=np.zeros(3),
+            odor=np.zeros(4),
+        )
+    with pytest.raises(ValueError, match="shape"):
+        FlyObservation(
+            name="fly0",
+            pos=np.zeros(3),
+            quat=np.array([1.0, 0.0, 0.0, 0.0]),
+            odor=np.zeros(3),
+        )
+
+
+def test_fly_observation_rejects_non_finite_values() -> None:
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        FlyObservation(
+            name="fly0",
+            pos=np.array([1.0, np.nan, 0.0]),
+            quat=np.array([1.0, 0.0, 0.0, 0.0]),
+            odor=np.zeros(4),
+        )
+
+
+def test_fly_observation_is_frozen() -> None:
+    fly = make_fly()
+    with pytest.raises(FrozenInstanceError):
+        fly.name = "other"
+
+
+def test_fly_action_validates_joint_and_adhesion_counts() -> None:
+    action = FlyAction(joints=np.zeros(42), adhesion=np.ones(6))
+    assert action.adhesion.dtype == np.int8
+    with pytest.raises(ValueError, match="shape"):
+        FlyAction(joints=np.zeros(41), adhesion=np.ones(6))
+    with pytest.raises(ValueError, match="shape"):
+        FlyAction(joints=np.zeros(42), adhesion=np.ones(5))
+
+
+def test_fly_action_rejects_non_binary_adhesion() -> None:
+    with pytest.raises(ValueError, match="0 or 1"):
+        FlyAction(joints=np.zeros(42), adhesion=np.full(6, 2))
+
+
+def test_observation_rejects_duplicate_names() -> None:
+    with pytest.raises(ValueError, match="duplicate fly names"):
+        Observation(
+            t=0.0,
+            flies=(make_fly("same"), make_fly("same")),
+            odor_sources=np.array([[1.0, 0.0, 0.0]]),
+        )
+
+
+def test_observation_fly_lookup() -> None:
+    obs = make_obs()
+    assert obs.fly("fly1").name == "fly1"
+    with pytest.raises(KeyError):
+        obs.fly("missing")
+
+
+def test_snapshot_validates_vectors() -> None:
+    obs = make_obs()
+    snap = Snapshot(t=0.0, qpos=np.zeros(10), qvel=np.zeros(9), obs=obs)
+    assert snap.qpos.flags.writeable is False
+    with pytest.raises(ValueError, match="1-D"):
+        Snapshot(t=0.0, qpos=np.zeros((2, 2)), qvel=np.zeros(9), obs=obs)
