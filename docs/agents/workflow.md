@@ -103,7 +103,7 @@ AI 的最后一个动作：
 - [ ] PR 非 draft，body 含验证命令和真实输出
 - [ ] CI 绿
 - [ ] 文档更新（接口/数据格式/用法至少一处）
-- [ ] issue 关闭或链接
+- [ ] issue 关闭或链接（如有）
 - [ ] 放弃的任务：关 PR/issue，写 `docs/spikes/` 原因
 - [ ] 改接口：ADR + 契约测试 + `CONTRACT_VERSION`
 
@@ -113,6 +113,7 @@ AI 的最后一个动作：
 
 - 轮值的是**人**，执行的是 **AI**。
 - 职责：看周报、处理异常、给发布签字；不是“每周修绿的人”。
+- **不代并 PR**：作者拿到另一位 1 个 approval + CI 绿后自行 squash merge；integrator 只在 PR 被 `needs-human` 阻塞或作者请求时介入，不设“等周三统一合并”。
 - 轮值表：`docs/agents/roster.md`；每周一更新。
 
 ### 5.2 保证栈
@@ -122,7 +123,7 @@ AI 的最后一个动作：
 1. **本地**：pre-commit / pre-push 格式、lint、smoke。可被 `--no-verify` 绕过，只是提醒。
 2. **PR CI**：ruff、import boundary、contract、1/2 蝇 smoke。
 3. **分支保护**：`main` 禁止直推/force push；必须 PR + 1 review + 必需 checks。
-4. **合并门禁**：required checks；套餐支持就用 merge queue。
+4. **合并门禁**：required checks + strict（分支需最新）。merge queue 在个人私有仓库不可用，转 org + Enterprise Cloud 后再评估；2 人项目不需要。
 5. **周集成**：周三定时跑全量 + 4 蝇 headless demo + benchmark。
 6. **发布**：protected tag，人批准。
 
@@ -149,6 +150,15 @@ AI 的最后一个动作：
 - `release` 标签的 PR 必须人 review。
 - 打 tag 前确认：CI 绿、周报绿、demo 可复现、`NOTICE`/许可证无变化。
 
+### 5.5 单人启动期（第二人账号加入前）
+
+仓库只有一个 GitHub 账号时，作者不能批准自己的 PR，`required approvals = 1` 会死锁。做法：
+
+- 取消 **Require approvals**（即 0 个 approval）；`Require a pull request before merging`、`required checks`、禁止直推、禁止 force push 仍开启。
+- 不要开小号假 review；不要习惯性用 admin bypass。
+- 第二人加入后：approvals 改回 **1**，填 `CODEOWNERS`，受保护路径走 code owner review。
+- 把这次切换记在 `docs/agents/roster.md` 或 PR 里，避免“忘了改回来”。
+
 ## 6. 人类怎么参与（尽量少）
 
 人只需要：
@@ -156,6 +166,7 @@ AI 的最后一个动作：
 1. 看 `needs-human` 的 PR（契约、依赖、发布、方向）。
 2. 每周 15 分钟 demo + 集成报告。
 3. 每月一次架构/ADR 回顾。
+4. 审 PR 前，先让自己的 AI 按 `docs/agents/review.md` 预审；AI 评论不算 approval，人再签字。
 
 不需要：每日站会、任务填报、催 AI 提交、手动跑每个 PR 的测试。
 
@@ -189,7 +200,7 @@ AI 的最后一个动作：
 3. 把本 scaffold 的文件复制到仓库根目录。
 4. 创建标签：见 `docs/agents/labels.md`。
 5. 保护 `main`：PR + 1 review + 必需 checks；禁止 force push。
-6. 填 `CODEOWNERS` 的 GitHub handle；确认套餐支持 protected branches。
+6. 填 `CODEOWNERS` 的 GitHub handle；protected branches 已实测支持（个人私有仓库）。
 7. 设置环境变量（每台机器）：
 
 ```powershell

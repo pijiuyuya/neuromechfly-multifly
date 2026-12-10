@@ -50,3 +50,9 @@
 - PR body 每次开工重写 `.git/ai-pr-body.md`；同一分支重复开工不会保留上次手补的内容。
 - 分支落后 main 时不会自动 rebase；由 AI 或 integrator 在合并前处理。
 - 周报不入库，审计依赖 Actions artifact（默认 90 天）与失败 issue。
+
+## 2026-12-10 复核补充
+
+- 个人私有仓库的 branch protection 实测可用；原生 merge queue 不可用（官方：组织 public 仓库任意套餐，组织 private 仓库需 Enterprise Cloud）。
+- 单人账号 + required approvals=1 会死锁；已把「单人启动期 approvals=0，第二人加入后改回 1」写进 `setup.md` / `workflow.md`，不再依赖 admin bypass。
+- v4 主干（短分支 + draft PR 占位 + 服务端 gates）保留；新增 `CLAUDE.md` 入口和「reviewer 先 AI 预审、人再签字」。

@@ -7,15 +7,11 @@
 
 - 在 GitHub 建私有仓库 `neuromechfly-multifly`。
 - 两人加入，角色 `Write`。
-- **先确认套餐**：私有仓库是否支持：
-  - protected branches（必需 PR、必需 checks、禁止 force push）
-  - merge queue（可选）
-  
-  如果 GitHub Free 私有仓库不支持，选一个：
-  1. 升级 GitHub Pro/Team；
-  2. 改用实验室 GitLab；
-  3. 公开仓库（确认许可证和数据允许）；
-  4. 接受门禁降级为约定（不推荐）。
+- **套餐事实（2026-12 实测）**：
+  - 个人私有仓库：protected branches 可用；原生 merge queue 不可用。
+  - merge queue 只在「组织拥有的 public 仓库（任意套餐）」或「组织私有仓库 + Enterprise Cloud」提供。
+  - 两人项目不需要 merge queue；required checks + strict 已足够。
+- 以后转 org：把仓库 transfer 到组织，补 `CODEOWNERS`，其余流程不变。
 
 ## 2. 本地环境
 
@@ -67,7 +63,7 @@ gh label create human-only --color 000000 --description "AI must not comment or 
 - Branch name pattern：`main`
 - 勾选：
   - Require a pull request before merging
-  - Require approvals：1
+  - Require approvals：**第二人账号加入前取消勾选（0），加入后勾选并设 1**（原因见 `workflow.md` §5.5）
   - Dismiss stale pull request approvals when new commits are pushed
   - Require status checks to pass before merging
   - Require branches to be up to date before merging
@@ -75,8 +71,9 @@ gh label create human-only --color 000000 --description "AI must not comment or 
 - 禁止：
   - Allow force pushes
   - Allow deletions
+- merge queue：个人私有仓库不支持，不用勾；不要为此升级套餐。
 
-> 如果套餐不支持，先记录在 `docs/agents/workflow.md` 的“已知限制”，不要假装有门禁。
+> 单人期也建议勾上 “Do not allow bypassing”；把 approvals 设为 0 就能正常合并，不需要靠 admin bypass。这样 CI、禁止直推、required checks 仍是硬门禁。不要开小号假 review。
 
 ## 6. 填 CODEOWNERS
 
@@ -148,4 +145,5 @@ $env:AI_OPERATOR = "A"
 | `git push` 失败 | 检查 remote、权限、分支保护 |
 | `ai-start` 说工作区不干净 | 先 commit/stash；不要强行覆盖 |
 | `ai-finish` 说 nothing to commit | 检查是否真的改了文件；或只更新 PR |
-| GitHub 套餐不支持 protected branches | 升级/换 GitLab/公开仓库；否则记录为已知限制 |
+| 单人期 required approvals=1，无法合并 | 设 0，第二人加入后改回 1；不要开小号 |
+| 个人私有库没有 merge queue | 正常；用 required checks + strict，不要为此升级 |
