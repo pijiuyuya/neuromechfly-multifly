@@ -164,7 +164,8 @@ Draft opened by ``ai-start.ps1``.
 "@
 
 if (-not $DryRun) {
-    Set-Content -Path $bodyPath -Value $body -Encoding UTF8
+    # Write UTF-8 without BOM so the PR body does not start with a stray BOM.
+    [IO.File]::WriteAllText($bodyPath, $body, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "PR body draft: $bodyPath"
 }
 
