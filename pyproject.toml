@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "multifly"
 version = "0.1.0"
-description = "Multi-fly odor taxis simulation on NeuroMechFly v2 / FlyGym 0.2.5"
+description = "Multi-fly odor taxis simulation on NeuroMechFly / FlyGym 2.1.0"
 readme = "README.md"
-requires-python = ">=3.10,<3.11"
+requires-python = ">=3.12,<3.15"
 license = { text = "Proprietary" }
 dependencies = [
-    "numpy>=1.26,<2",
+    "numpy>=2,<3",
     "pydantic>=2.5,<3",
     "PyYAML>=6.0",
 ]
@@ -20,9 +20,18 @@ dev = [
     "pytest>=8,<9",
     "ruff>=0.4",
 ]
+# The physics backend. Kept optional so the pure-Python CI job does not need
+# MuJoCo; install with `pip install -e ".[dev,sim]"`.
+sim = [
+    "flygym==2.1.0",
+    "scipy>=1.15,<2",
+]
 
 [tool.setuptools.packages.find]
 include = ["multifly*"]
+
+[tool.setuptools.package-data]
+"multifly.adapters" = ["assets/*.npz", "assets/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -37,7 +46,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

@@ -23,7 +23,8 @@
 ## 2. 环境与常用命令
 
 - 平台：Windows 11，PowerShell 5.1；脚本必须兼容 5.1，不要用 `&&`、三元、`??`、`?.`。
-- Python：conda env `neuromechfly-v2`（Python 3.10）。
+- Python：conda env `flygym2`（Python 3.12，FlyGym 2.1.0 / MuJoCo 3.9）。
+- 首次安装：`conda env create -f environment.yml`，激活后 `python -m pip install -e ".[dev,sim]"`（或直接 `./scripts/bootstrap.ps1 -Python <env>\python.exe`）。
 - 统一入口：`scripts/dev.ps1`
 
 ```powershell
@@ -46,7 +47,7 @@
 - 跨层只通过 `multifly/core/contracts.py` 里的 Protocol / dataclass 通信。
 - Viewer 只读 `Snapshot`，不得直接改物理状态。
 - 控制器（怎么走）与转向策略（往哪走）分开；不要互相 import 具体实现。
-- `vendor/flygym/` 只读；需要补丁放 `patches/` 或 fork + tag，并写 ADR。
+- FlyGym 2.1.0 由 pip 安装（`sim` extra），不要改 site-packages；需要补丁就 fork + tag，并写 ADR。
 
 ## 4. 任务工作流
 
@@ -56,7 +57,7 @@
 |---|---|---|---|
 | T0 小改 | ≤1 文件，不碰契约/依赖/CI | 分支 + PR，描述可后补 | 否 |
 | T1 普通 | 多文件或行为变化 | draft PR：意图/路径/验收 3 行 | 否 |
-| T2 架构 | 契约、依赖、vendor、CI、发布 | ADR + issue | 是 |
+| T2 架构 | 契约、依赖、第三方补丁、CI、发布 | ADR + issue | 是 |
 | Spike | 方向不明、可能不做 | issue 或 `docs/spikes/NNNN.md` | 否 |
 
 **不按模块领任务，按路径防撞车。** 开工前先 `gh pr list --state open`，看有没有人改同一片。
@@ -109,11 +110,11 @@ Reviewer 在人工看之前，先让自己的 AI 按 `docs/agents/review.md` 的
 
 ## 6. 禁止事项
 
-1. **不猜 API。** 用 FlyGym/MuJoCo API 必须能指到 `vendor/flygym` 的文件和行号；指不到就先读源码或问人。
+1. **不猜 API。** 用 FlyGym/MuJoCo API 必须能指到已安装 `flygym` 2.1.0 源码（site-packages）或 `v2.1.0` tag 的文件和行号；指不到就先读源码或问人。
 2. **不合并伪代码。** 每个 PR 必须有一条能跑的命令和真实输出。
 3. **不两个 AI 改同一个工作区。** 并行就各自 clone/worktree；draft PR 是占位。
 4. **不擅自改依赖。** 新增依赖/改版本必须 ADR；`pyproject.toml`、`environment.yml` 是人批路径。
-5. **不改 vendor。** `vendor/flygym` 只读。
+5. **不改已安装依赖。** site-packages 里的 `flygym` 只读；补丁走 fork/tag + ADR。
 6. **不动 CI/发布配置。** `.github/`、`CODEOWNERS`、tag/release 必须人批。
 7. **不提交秘密/大文件。** `.env`、token、SSH key、`runs/`、视频不进 git；不读取、不打印环境变量。
 8. **不跳过测试。** 修 bug 先写复现测试；控制器改动加 golden trajectory；环境/循环改动加 determinism 测试。

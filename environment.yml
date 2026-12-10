@@ -1,31 +1,21 @@
-# Conda environment for the frozen FlyGym 0.2.5 snapshot.
-#
-# FlyGym itself is not on PyPI in this version. Install it from the Zenodo
-# snapshot after creating the environment:
+# Conda environment for FlyGym 2.1.0 (Python 3.12).
 #
 #   conda env create -f environment.yml
-#   conda activate neuromechfly-v2
-#   python -m pip install -e E:\neuromechfly\v2\code\flygym --no-deps
-#   python -m pip install -e ".[dev]"
+#   conda activate flygym2
+#   python -m pip install -e ".[dev,sim]"
 #
-# The pins below follow v2/setup/pip-freeze.txt (paper environment).
-name: neuromechfly-v2
+# FlyGym 2.1.0 is on PyPI; MuJoCo 3.9.x, NumPy 2.x and SciPy arrive with it.
+# The pins mirror `pyproject.toml`; changing them is an ADR.
+name: flygym2
 channels:
   - conda-forge
 dependencies:
-  - python=3.10
+  - python=3.12
   - pip
   - pip:
-      - numpy==1.26.4
-      - mujoco==3.1.4
-      - dm-control==1.0.18
-      - gymnasium==0.29.1
-      - scipy==1.13.1
-      - numba==0.60.0
-      - opencv-python==4.10.0.84
-      - imageio==2.34.1
-      - imageio-ffmpeg==0.6.0
-      - tqdm
+      - flygym==2.1.0
+      - numpy>=2,<3
+      - scipy>=1.15,<2
       - pydantic>=2.5,<3
       - PyYAML>=6.0
       - pytest>=8,<9

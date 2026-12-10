@@ -86,9 +86,9 @@ runs/20261210_1430_m0_demo/
   "derived_seeds": {"fly0": 123, "fly1": 456},
   "config_hash": "sha256:...",
   "git_commit": "bd22ecf...",
-  "flygym_version": "0.2.5",
-  "mujoco_version": "3.1.4",
-  "python_version": "3.10.22",
+  "flygym_version": "2.1.0",
+  "mujoco_version": "3.9.0",
+  "python_version": "3.12.16",
   "platform": "Windows-11",
   "started_at": "2026-12-10T10:30:00+00:00"
 }

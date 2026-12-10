@@ -28,6 +28,8 @@ runs/
 # Weekly integration reports are generated evidence, uploaded as CI artifacts.
 reports/weekly/
 *.npz
+# Gait asset is source data, not an experiment output (provenance: assets/README.md).
+!multifly/adapters/assets/*.npz
 *.mp4
 *.avi
 *.mov

@@ -15,7 +15,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
@@ -131,8 +131,10 @@ class FlyAction:
     Attributes
     ----------
     joints:
-        Target joint angles in radians, shape ``(42,)`` in
-        ``PreprogrammedSteps.legs`` x 7 DoF order.
+        Target joint angles in radians, shape ``(42,)`` in leg-major order
+        ``LF, LM, LH, RF, RM, RH`` x ``(Coxa pitch, Coxa roll, Coxa yaw,
+        Femur pitch, Femur roll, Tibia pitch, Tarsus1 pitch)``. The adapter
+        maps this semantic order onto FlyGym's actuator order.
     adhesion:
         Per-leg adhesion switches, shape ``(6,)`` in the same leg order.
     """
@@ -213,9 +215,7 @@ class RunMeta:
     flygym_version: str
     mujoco_version: str
     python_version: str
-    started_at: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
-    )
+    started_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
 
 
 @runtime_checkable

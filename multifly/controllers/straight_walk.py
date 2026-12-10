@@ -29,8 +29,8 @@ class GaitCycle:
         Sample phases in radians, shape ``(n_samples,)``, covering
         ``[0, 2*pi)`` without repeating the endpoint.
     neutral_pos:
-        Rest pose in radians, shape ``(6, 7)``. ``PreprogrammedSteps``
-        defines the wave at ``magnitude=1`` as
+        Rest pose in radians, shape ``(6, 7)``. The official FlyGym step
+        data defines the wave at ``magnitude=1`` as
         ``neutral_pos + 1 * (wave - neutral_pos)``; any other magnitude can
         be reconstructed from the same samples.
     joint_angles:

@@ -31,11 +31,12 @@ class FlyObservation:
 ```
 
 - `name` 必须非空，且在同一个 `Observation` 内唯一。
-- `odor` 的顺序**不能改**。FlyGym 的 4 个传感器顺序是
-  `LMaxillaryPalp, RMaxillaryPalp, LAntenna, RAntenna`；左右聚合时用
+- `odor` 的顺序**不能改**。四个传感器固定为
+  `[LMaxillaryPalp, RMaxillaryPalp, LAntenna, RAntenna]`（FlyGym 2.1.0 不再提供嗅觉 API，由 adapter 按 ADR-0003 自实现）；左右聚合时用
   `I_left = (9*odor[0] + odor[2])/10`，`I_right = (9*odor[1] + odor[3])/10`。
-- `contact` 的顺序由 `Fly.contact_sensor_placements` 决定；M0 默认 36 个
-  （6 腿 × Tibia/Tarsus1–5）。关闭接触传感时传 `None`，不要传空数组。
+- `contact` 的顺序固定为 6 腿 × (`Tibia`, `Tarsus1`–`Tarsus5`)，共 36 项；
+  2.1.0 adapter 用 `get_bodysegment_contact_forces` 填充。关闭接触传感时传
+  `None`，不要传空数组。
 
 ### FlyAction
 
@@ -46,10 +47,14 @@ class FlyAction:
     adhesion: np.ndarray  # (6,) 0/1
 ```
 
-- `joints` 顺序 = `PreprogrammedSteps.legs`（LF, LM, LH, RF, RM, RH）
-  × 7 DoF（Coxa, Coxa_roll, Coxa_yaw, Femur, Femur_roll, Tibia, Tarsus1）。
+- `joints` 顺序 = 6 腿（LF, LM, LH, RF, RM, RH）× 7 个语义 DoF
+  （Coxa pitch, Coxa roll, Coxa yaw, Femur pitch, Femur roll, Tibia pitch,
+  Tarsus1 pitch）。2.1.0 adapter 在 `step()` 里按每只蝇的
+  `get_actuated_jointdofs_order` 做一次置换，控制器不用关心 MuJoCo 的
+  actuator 顺序。
 - `adhesion` 与腿顺序一致；只允许 0 或 1。
-- 每只蝇必须有自己的 `PreprogrammedSteps`；共享会让摆动相位被反复拉长。
+- 每只蝇的控制器/CPG 相位必须是独立状态；步态数据（`GaitCycle`）本身
+  只读共享，不要在控制器里原地修改它。
 
 ### SteeringCommand
 
@@ -153,6 +158,8 @@ class Recorder(Protocol):
 
 1. 用 `fly_names` 暴露稳定的名字元组，动作字典的 key 必须与之一致。
 2. `reset(seed=...)` 返回的 `Observation` 中 `t=0`，且每蝇 `odor` 顺序符合上面的定义。
+   2.1.0 的 `Simulation.reset()` 不接受 seed，只回到编译时的 spawn keyframe；
+   蝇的生成布局由构造时的配置决定，重复 reset 必须逐位一致。
 3. `step()` 只接受完整字典；缺 key / 多 key 直接报错，不做隐式补齐。
 4. `snapshot()` 返回当前 `physics.data.qpos.copy()` / `qvel.copy()`；不要让调用方拿到可变视图。
 5. `close()` 释放 viewer 与相机资源；可重复调用。

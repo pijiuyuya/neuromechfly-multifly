@@ -1,9 +1,10 @@
 """M1 end-to-end: shipped turning config -> build -> real physics.
 
 ``configs/m1_turning_n2.yaml`` drives two flies with opposite scripted
-commands. FlyGym's ``Simulation.reset`` is deterministic (the adapter passes
-the seed through), so resetting once to capture the initial heading and then
-letting ``Loop.run`` reset again to the same state is safe.
+commands. FlyGym 2.1.0's ``Simulation.reset`` is deterministic (the spawn
+layout is fixed at construction and every reset restores the same keyframe),
+so resetting once to capture the initial heading and then letting
+``Loop.run`` reset again to the same state is safe.
 """
 
 from __future__ import annotations
