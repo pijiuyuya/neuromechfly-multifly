@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multifly"
+version = "0.1.0"
+description = "Multi-fly odor taxis simulation on NeuroMechFly v2 / FlyGym 0.2.5"
+readme = "README.md"
+requires-python = ">=3.10,<3.11"
+license = { text = "Proprietary" }
+dependencies = [
+    "numpy>=1.26,<2",
+    "pydantic>=2.5,<3",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+    "ruff>=0.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["multifly*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+markers = [
+    "slow: needs a physics run, model build, or long loop",
+    "sim: requires FlyGym/MuJoCo and the frozen model assets",
+    "render: requires a working OpenGL context",
+    "bench: performance measurement, not a pass/fail test",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.format]
+quote-style = "double"

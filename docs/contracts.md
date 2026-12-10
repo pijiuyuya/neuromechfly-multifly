@@ -1,0 +1,150 @@
+# 接口契约
+
+`multifly/core/contracts.py` 是唯一事实源；本文件解释**为什么**和**边界条件**。
+`CONTRACT_VERSION` 当前为 `0.1.0`。改字段、形状、单位或语义 = 改契约，必须写 ADR 并升版本。
+
+## 1. 单位、坐标、四元数
+
+| 项目 | 约定 |
+|---|---|
+| 单位 | mm, g, s（与 FlyGym/MJCF 一致） |
+| 坐标 | +x 前，+y 左，+z 上 |
+| 四元数 | `wxyz`，单位四元数 |
+| 角度 | 弧度 |
+| 时间 | 秒；物理步长固定 `1e-4 s` |
+| 气味读数 | 每个传感器一个标量，已对气味源求和；不是 (n_sources, 4) |
+
+## 2. 数据结构
+
+所有 dataclass 都是 `frozen=True`，数组在构造时复制并设为只读。
+
+### FlyObservation
+
+```python
+@dataclass(frozen=True)
+class FlyObservation:
+    name: str
+    pos: np.ndarray  # (3,) mm
+    quat: np.ndarray  # (4,) wxyz
+    odor: np.ndarray  # (4,) [LMax, RMax, LAntenna, RAntenna]
+    contact: np.ndarray | None  # (n, 3) 或 None
+```
+
+- `name` 必须非空，且在同一个 `Observation` 内唯一。
+- `odor` 的顺序**不能改**。FlyGym 的 4 个传感器顺序是
+  `LMaxillaryPalp, RMaxillaryPalp, LAntenna, RAntenna`；左右聚合时用
+  `I_left = (9*odor[0] + odor[2])/10`，`I_right = (9*odor[1] + odor[3])/10`。
+- `contact` 的顺序由 `Fly.contact_sensor_placements` 决定；M0 默认 36 个
+  （6 腿 × Tibia/Tarsus1–5）。关闭接触传感时传 `None`，不要传空数组。
+
+### FlyAction
+
+```python
+@dataclass(frozen=True)
+class FlyAction:
+    joints: np.ndarray  # (42,) 弧度
+    adhesion: np.ndarray  # (6,) 0/1
+```
+
+- `joints` 顺序 = `PreprogrammedSteps.legs`（LF, LM, LH, RF, RM, RH）
+  × 7 DoF（Coxa, Coxa_roll, Coxa_yaw, Femur, Femur_roll, Tibia, Tarsus1）。
+- `adhesion` 与腿顺序一致；只允许 0 或 1。
+- 每只蝇必须有自己的 `PreprogrammedSteps`；共享会让摆动相位被反复拉长。
+
+### Observation / Snapshot
+
+```python
+@dataclass(frozen=True)
+class Observation:
+    t: float
+    flies: tuple[FlyObservation, ...]
+    odor_sources: np.ndarray  # (n_sources, 3)
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    t: float
+    qpos: np.ndarray  # 1-D
+    qvel: np.ndarray  # 1-D
+    obs: Observation
+```
+
+`Snapshot` 是 viewer 和 recorder 的唯一输入。Viewer 不得把 `qpos` 写回物理。
+
+## 3. Protocol
+
+```python
+class Environment(Protocol):
+    fly_names: tuple[str, ...]
+
+    def reset(self, *, seed: int) -> Observation: ...
+    def step(self, actions: Mapping[str, FlyAction]) -> Observation: ...
+    def snapshot(self) -> Snapshot: ...
+    def close(self) -> None: ...
+
+
+class Controller(Protocol):
+    def reset(self, *, seed: int | None = None) -> None: ...
+    def act(self, obs: FlyObservation) -> FlyAction: ...
+
+
+class SteeringPolicy(Protocol):
+    def reset(self, *, seed: int | None = None) -> None: ...
+    def command(self, obs: FlyObservation) -> np.ndarray: ...  # (2,) [left, right] DN
+
+
+class Viewer(Protocol):
+    def open(self, scene: SceneHandle) -> None: ...
+    def update(self, snapshot: Snapshot, *, paused: bool) -> None: ...
+    def close(self) -> None: ...
+
+
+class Metric(Protocol):
+    name: str
+
+    def reset(self) -> None: ...
+    def update(self, snapshot: Snapshot) -> None: ...
+    def result(self) -> dict[str, float]: ...
+
+
+class Recorder(Protocol):
+    def on_start(self, meta: RunMeta) -> None: ...
+    def on_step(self, snapshot: Snapshot, actions: Mapping[str, FlyAction]) -> None: ...
+    def on_end(self, summary: Mapping[str, float]) -> None: ...
+```
+
+### 职责边界
+
+- **Controller** 决定「怎么走」：CPG、关节角、黏附开关。输入是单蝇 `FlyObservation`，输出 `FlyAction`。
+- **SteeringPolicy** 决定「往哪走」：气味 -> 左右 DN。输入是单蝇 `FlyObservation`，输出 `(2,)`。
+- 两者不互相 import 具体实现；由 `core/loop.py` 或 `core/build.py` 接线。
+- **Environment** 是唯一知道 FlyGym 名字映射（`fly0` -> `Fly` 对象）的层。
+- **Viewer** 只读 `Snapshot`；`SceneHandle` 对 core 不透明。
+
+## 4. 适配器义务
+
+`FlyGymEnv` 必须：
+
+1. 用 `fly_names` 暴露稳定的名字元组，动作字典的 key 必须与之一致。
+2. `reset(seed=...)` 返回的 `Observation` 中 `t=0`，且每蝇 `odor` 顺序符合上面的定义。
+3. `step()` 只接受完整字典；缺 key / 多 key 直接报错，不做隐式补齐。
+4. `snapshot()` 返回当前 `physics.data.qpos.copy()` / `qvel.copy()`；不要让调用方拿到可变视图。
+5. `close()` 释放 viewer 与相机资源；可重复调用。
+6. 不把 `flygym` 类型放进返回值。
+
+## 5. 版本与兼容
+
+- 加字段（带默认值）且不改变语义：minor。
+- 改字段名、形状、单位、顺序、删除字段：major；必须 ADR + 同步改测试与文档。
+- `CONTRACT_VERSION` 与 `multifly.__version__` 不要求相同；前者只管接口。
+- 契约测试在 `tests/contract/`；任何契约改动必须同时改测试。
+
+## 6. 契约测试覆盖什么
+
+- 形状、NaN/Inf、只读、frozen。
+- 重复蝇名。
+- `FlyAction` 的 42/6 长度与 0/1 约束。
+- Protocol 的结构化满足（用 fake 实现）。
+- 依赖方向（`tests/test_import_boundaries.py`）。
+
+不覆盖数值正确性；那属于各实现自己的单元测试和 golden trajectory。
