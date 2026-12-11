@@ -37,7 +37,7 @@ M3 范围外：厌恶气味/多通道嗅觉（需把 `odor` 扩成 `(k, 4)`，�
 | `multifly/metrics/` | 统计指标（成功率、到源时间、路径长度） |
 | `multifly/records/` | 运行目录记录（`config/env/flies/events/states/summary`） |
 | `multifly/viewers/` | live、replay、headless viewer |
-| `configs/` | `default.yaml`（2 蝇直走）、`m0_n4.yaml`（4 蝇直走）、`m1_turning_n2.yaml`（2 蝇反方向转）、`m2_n4.yaml`（M2 气味趋化） |
+| `configs/` | `default.yaml`（2 蝇直走）、`m0_n4.yaml`（4 蝇直走）、`m1_turning_n2.yaml`（2 蝇反方向转）、`m2_n4.yaml`（M2 气味趋化）、`m2_n4_random.yaml`（随机起点 + 随机朝向） |
 | `docs/architecture.md` | 分层、依赖方向、扩展点 |
 | `docs/contracts.md` | 接口契约与单位/形状 |
 | `docs/data_format.md` | 配置、运行目录、JSONL/NPZ 格式 |
@@ -85,6 +85,9 @@ python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.2 --viewer 
 # 实时查看：气味源画成橙色球
 python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.5 --viewer live
 
+# 4 只蝇随机起点 + 随机朝向：seed 4，位置与朝向都由 run.seed 派生，可复现
+python -m multifly.cli.demo --config configs/m2_n4_random.yaml --duration 0.5 --viewer live
+
 # 运行并记录：默认写 runs/<yyyyMMdd_HHMM>_<run.name>/，结束后打印指标
 python -m multifly.cli.demo --config configs/m2_n4.yaml --duration 0.5 --viewer off
 
@@ -95,7 +98,7 @@ python -m multifly.cli.demo --duration 0.01 --viewer off --no-record
 python -m multifly.cli.demo --replay runs/20261210_1430_m2_n4
 ```
 
-`--seed` 可覆盖配置里的 seed。物理步长固定 `1e-4 s`，所以 live 模式是慢放：1 s 仿真时间 = 10,000 个物理步。`m1_turning_n2.yaml` 的 `steering.commands` 按蝇序号给出 `[左, 右]` 驱动，`[1.2, 0.4]` 与 `[0.4, 1.2]` 让两只蝇反向转。`m2_n4.yaml` 是 `controller.type: turning` + `steering.type: odor_taxis`：每只蝇用自己的 4 个嗅觉读数算出左右 DN，朝静态气味源走；`viewer.overlay: [odor]` 把源画成橙色球。4 蝇直走用 `m0_n4.yaml`。
+`--seed` 可覆盖配置里的 seed。物理步长固定 `1e-4 s`，所以 live 模式是慢放：1 s 仿真时间 = 10,000 个物理步。`m1_turning_n2.yaml` 的 `steering.commands` 按蝇序号给出 `[左, 右]` 驱动，`[1.2, 0.4]` 与 `[0.4, 1.2]` 让两只蝇反向转。`m2_n4.yaml` 是 `controller.type: turning` + `steering.type: odor_taxis`：每只蝇用自己的 4 个嗅觉读数算出左右 DN，朝静态气味源走；`viewer.overlay: [odor]` 把源画成橙色球。4 蝇直走用 `m0_n4.yaml`。`m2_n4_random.yaml` 沿用同一套控制，但 `flies.spawn: random` 在半径 10 mm 的圆盘内均匀采样位置，`flies.heading: random` 在 `[0, 2π)` 均匀采样朝向；二者都由 `run.seed: 4` 派生，同 seed 可复现。
 
 ## 协作
 

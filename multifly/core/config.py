@@ -72,6 +72,9 @@ class FliesSection(_Section):
     # 1 is allowed for smoke tests; the design target is 2-4.
     n: int = Field(default=2, ge=1, le=4)
     spawn: Literal["line", "circle", "random"] = "circle"
+    #: ``source`` aims every fly at the first odor source; ``random`` draws a
+    #: uniform yaw in ``[0, 2*pi)`` from ``run.seed``.
+    heading: Literal["source", "random"] = "source"
     radius: float = Field(default=10.0, gt=0)
     spacing: float = Field(default=5.0, gt=0)
     enable_adhesion: bool = True
