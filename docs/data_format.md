@@ -23,6 +23,7 @@ world:
 flies:
   n: 2                     # 1–4；演示目标 2–4
   spawn: circle            # line | circle | random
+  heading: source          # source | random；random 均匀采样 [0, 2π)
   radius: 10.0             # circle 半径，mm
   spacing: 5.0             # line 间距，mm
   enable_adhesion: true
@@ -59,6 +60,7 @@ metrics:
 
 - pydantic `extra="forbid"`：拼错字段名直接报错。
 - `run.name` 会成为目录名，因此只允许字母/数字开头，后接字母、数字、`_`、`.`、`-`。
+- `flies.spawn: random` 在半径 `flies.radius` 的圆盘内均匀采样位置（不保证最小间距）；`flies.heading: random` 再为每只蝇均匀采样 `[0, 2π)` 朝向。默认 `heading: source` 让所有蝇面向第一个气味源。位置与朝向都由 `run.seed` 派生，同 seed 可复现。
 - `odor_sources` 与 `peak_intensity` 行数必须相等；每行 `peak_intensity` 宽度一致。
 - `decision_interval` 必须是 `1e-4 s` 的整数倍（0.05 s = 500 步）；`ControllerSection.decision_steps` 给出整步数。
 - `logging.interval` 也必须是 `1e-4 s` 的整数倍；`logging.interval_steps` 给出整步数。

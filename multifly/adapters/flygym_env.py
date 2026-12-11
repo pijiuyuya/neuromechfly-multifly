@@ -213,6 +213,7 @@ class FlyGymEnvironment:
         cfg = self._cfg
         n = cfg.flies.n
         source = np.asarray(cfg.world.odor_sources[0], dtype=np.float64)
+        rng = np.random.default_rng(cfg.run.seed)
 
         if cfg.flies.spawn == "circle":
             angles = 2 * np.pi * np.arange(n) / n
@@ -221,17 +222,18 @@ class FlyGymEnvironment:
             y = (np.arange(n) - (n - 1) / 2.0) * cfg.flies.spacing
             xy = np.column_stack([np.zeros(n), y])
         else:  # random
-            rng = np.random.default_rng(cfg.run.seed)
             r = cfg.flies.radius * np.sqrt(rng.random(n))
             theta = rng.random(n) * 2 * np.pi
             xy = np.column_stack([r * np.cos(theta), r * np.sin(theta)])
 
-        positions: list[tuple[float, float, float]] = []
-        yaws: list[float] = []
-        for x, y in xy:
-            positions.append((float(x), float(y), _SPAWN_Z))
+        positions = [(float(x), float(y), _SPAWN_Z) for x, y in xy]
+        if cfg.flies.heading == "random":
+            # Draw after the positions so every spawn mode consumes the stream
+            # in a fixed order; the same seed gives the same layout and yaws.
+            yaws = [float(yaw) for yaw in rng.random(n) * 2 * np.pi]
+        else:
             # Identity orientation faces world +x (ADR-0003, decision 9).
-            yaws.append(float(np.arctan2(source[1] - y, source[0] - x)))
+            yaws = [float(np.arctan2(source[1] - y, source[0] - x)) for x, y in xy]
         return positions, yaws
 
     def _build_actuator_permutations(

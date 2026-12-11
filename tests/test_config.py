@@ -11,6 +11,7 @@ from multifly.core.config import Config, load_config
 def test_defaults_are_valid() -> None:
     cfg = Config()
     assert cfg.flies.n == 2
+    assert cfg.flies.heading == "source"
     assert cfg.world.odor_sources == [(25.0, 0.0, 1.5)]
     assert cfg.controller.type == "straight"
     assert cfg.steering.type == "none"
@@ -104,6 +105,11 @@ def test_decision_interval_must_be_a_whole_number_of_steps() -> None:
         Config.model_validate({"controller": {"decision_interval": 0.00015}})
 
 
+def test_flies_heading_must_be_source_or_random() -> None:
+    with pytest.raises(ValidationError, match="flies.heading"):
+        Config.model_validate({"flies": {"heading": "sideways"}})
+
+
 def test_follow_fly_must_exist() -> None:
     with pytest.raises(ValidationError, match="follow_fly"):
         Config.model_validate({"flies": {"n": 2}, "viewer": {"follow_fly": 2}})
@@ -163,7 +169,10 @@ def test_yaml_top_level_must_be_mapping(tmp_path: Path) -> None:
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["default.yaml", "m0_n4.yaml", "m1_turning_n2.yaml", "m2_n4.yaml"])
+@pytest.mark.parametrize(
+    "name",
+    ["default.yaml", "m0_n4.yaml", "m1_turning_n2.yaml", "m2_n4.yaml", "m2_n4_random.yaml"],
+)
 def test_shipped_configs_load(name: str) -> None:
     cfg = load_config(REPO_ROOT / "configs" / name)
     assert cfg.run.name

@@ -158,3 +158,50 @@ def test_multi_dimensional_odor_is_explicitly_unsupported() -> None:
     cfg = Config.model_validate({"world": {"peak_intensity": [[1.0, 2.0]]}})
     with pytest.raises(NotImplementedError, match="scalar per sensor"):
         FlyGymEnvironment(cfg)
+
+
+def _yaw(quat: np.ndarray) -> float:
+    w, x, y, z = quat
+    return float(np.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)))
+
+
+def test_source_heading_aims_at_first_odor_source() -> None:
+    pytest.importorskip("flygym")
+
+    env = _make_env(flies={"n": 1, "spawn": "random", "heading": "source"})
+    source = np.array([25.0, 0.0, 1.5])
+    try:
+        obs = env.reset(seed=0)
+        fly = obs.fly("fly0")
+        aimed = float(np.arctan2(source[1] - fly.pos[1], source[0] - fly.pos[0]))
+        delta = float(np.arctan2(np.sin(_yaw(fly.quat) - aimed), np.cos(_yaw(fly.quat) - aimed)))
+        assert abs(delta) < 1e-4
+    finally:
+        env.close()
+
+
+def test_random_heading_is_seeded_and_not_aimed_at_source() -> None:
+    pytest.importorskip("flygym")
+
+    flies = {"n": 2, "spawn": "random", "heading": "random"}
+    source = np.array([25.0, 0.0, 1.5])
+    env = _make_env(run={"seed": 4}, flies=flies)
+    try:
+        obs = env.reset(seed=4)
+        yaws = []
+        for fly in obs.flies:
+            yaw = _yaw(fly.quat)
+            aimed = float(np.arctan2(source[1] - fly.pos[1], source[0] - fly.pos[0]))
+            delta = float(np.arctan2(np.sin(yaw - aimed), np.cos(yaw - aimed)))
+            assert abs(delta) > 0.1
+            yaws.append(yaw)
+    finally:
+        env.close()
+
+    # Same config and seed must reproduce the same layout and yaws.
+    env = _make_env(run={"seed": 4}, flies=flies)
+    try:
+        repeat = [_yaw(fly.quat) for fly in env.reset(seed=4).flies]
+    finally:
+        env.close()
+    np.testing.assert_allclose(repeat, yaws)
